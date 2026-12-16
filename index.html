@@ -4,141 +4,179 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>প্রতিষ্ঠানের গ্রুপ চ্যাট ও মতামত বক্স</title>
-
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Firebase Compat SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 
   <style>
+    :root {
+      --bg-app: #0f172a;
+      --bg-sidebar: #1e293b;
+      --bg-card: #1e293b;
+      --bg-input: #0f172a;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --accent: #10b981;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --border: rgba(255, 255, 255, 0.1);
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", sans-serif;
-      background-color: #0f172a;
-      color: #f8fafc;
+      font-family: 'Hind Siliguri', sans-serif;
+      background-color: var(--bg-app);
+      color: var(--text-main);
       height: 100dvh;
       display: flex;
       overflow: hidden;
     }
 
+    /* Login Overlay */
     #loginScreen {
       position: fixed;
       inset: 0;
       background: radial-gradient(circle at center, #1e293b 0%, #090d16 100%);
-      z-index: 999;
+      z-index: 100;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 20px;
     }
     .login-card {
-      background: #1e293b;
-      border: 1px solid rgba(255,255,255,0.14);
-      border-radius: 18px;
-      padding: 28px 22px;
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 32px 26px;
       width: 100%;
-      max-width: 400px;
+      max-width: 420px;
       text-align: center;
-      box-shadow: 0 20px 45px rgba(0,0,0,0.6);
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6);
     }
-    .login-card h1 { font-size: 22px; margin-bottom: 6px; }
-    .login-card p.sub { font-size: 14px; color: #94a3b8; margin-bottom: 20px; }
-
+    .login-card h1 { font-size: 24px; margin-bottom: 8px; color: #fff; }
+    .login-card p { font-size: 15px; color: var(--text-muted); margin-bottom: 22px; }
+    
     .btn-google {
       width: 100%;
       background: #ffffff;
-      color: #0f172a;
+      color: #1e293b;
       border: none;
-      padding: 12px 16px;
-      border-radius: 10px;
-      font-size: 15px;
+      padding: 12px 18px;
+      border-radius: 12px;
+      font-family: inherit;
+      font-size: 16px;
       font-weight: 700;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 8px;
+      gap: 10px;
+      transition: transform 0.15s;
     }
-    .divider { margin: 16px 0; font-size: 13px; color: #94a3b8; }
+    .btn-google:hover { transform: scale(1.02); }
 
+    .divider {
+      margin: 18px 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .divider::before, .divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .quick-form { display: flex; flex-direction: column; gap: 10px; }
     .input-field, .select-field {
       width: 100%;
-      padding: 11px 12px;
+      padding: 11px 14px;
       border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.16);
-      background: #0f172a;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
       color: #fff;
+      font-family: inherit;
       font-size: 15px;
-      margin-bottom: 10px;
     }
     .btn-primary {
-      background: #3b82f6;
+      background: var(--primary);
       color: #fff;
       border: none;
       padding: 11px 16px;
       border-radius: 10px;
-      font-size: 15px;
-      font-weight: 700;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 600;
       cursor: pointer;
     }
-    .btn-primary.full { width: 100%; }
-    .btn-primary:hover { background: #2563eb; }
+    .btn-primary:hover { background: var(--primary-hover); }
 
-    #statusMsg {
-      margin-top: 12px;
-      font-size: 13px;
-      color: #fbbf24;
-      min-height: 18px;
-      word-break: break-word;
-    }
-
+    /* App Layout */
     .sidebar {
-      width: 260px;
-      background: #1e293b;
-      border-right: 1px solid rgba(255,255,255,0.1);
+      width: 270px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
       flex-shrink: 0;
+      transition: transform 0.3s ease;
     }
     .sidebar-header {
-      padding: 16px;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
+      padding: 18px 16px;
+      border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
     }
+    .sidebar-header h2 { font-size: 18px; color: #fff; }
     .channel-list {
       flex: 1;
       overflow-y: auto;
-      padding: 10px;
+      padding: 12px 10px;
       display: flex;
       flex-direction: column;
       gap: 6px;
     }
     .channel-item {
       padding: 10px 12px;
-      border-radius: 8px;
+      border-radius: 10px;
       cursor: pointer;
-      color: #cbd5e1;
+      color: var(--text-muted);
       font-weight: 600;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.15s;
     }
-    .channel-item.active { background: #3b82f6; color: #fff; }
+    .channel-item:hover { background: rgba(255,255,255,0.06); color: #fff; }
+    .channel-item.active { background: var(--primary); color: #fff; }
+
     .new-channel-box {
-      padding: 10px;
-      border-top: 1px solid rgba(255,255,255,0.1);
+      padding: 12px;
+      border-top: 1px solid var(--border);
       display: flex;
       gap: 6px;
     }
-    .new-channel-box input { margin-bottom: 0; }
     .user-footer {
       padding: 12px 14px;
-      background: #0f172a;
-      border-top: 1px solid rgba(255,255,255,0.1);
+      background: rgba(15, 23, 42, 0.6);
+      border-top: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 13px;
+      font-size: 14px;
     }
 
+    /* Chat Area */
     .main-chat {
       flex: 1;
       display: flex;
@@ -146,95 +184,223 @@
       min-width: 0;
     }
     .chat-header {
-      padding: 12px 16px;
-      background: #1e293b;
-      border-bottom: 1px solid rgba(255,255,255,0.1);
+      padding: 14px 18px;
+      background: rgba(30, 41, 59, 0.85);
+      border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 10px;
     }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .menu-toggle {
+      display: none;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 18px;
+      cursor: pointer;
+    }
+    .header-actions { display: flex; gap: 8px; }
     .btn-sm {
       background: rgba(255,255,255,0.08);
       color: #fff;
-      border: 1px solid rgba(255,255,255,0.15);
-      padding: 6px 10px;
+      border: 1px solid var(--border);
+      padding: 7px 12px;
       border-radius: 8px;
+      font-family: inherit;
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
     }
-    .menu-btn { display: none; }
+    .btn-sm:hover { background: rgba(59, 130, 246, 0.25); border-color: var(--primary); }
 
+    /* Messages Container */
     .messages-area {
       flex: 1;
       overflow-y: auto;
-      padding: 16px;
+      padding: 18px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 14px;
     }
     .msg-card {
-      background: #1e293b;
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 12px;
-      padding: 11px 14px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 15px;
       max-width: 82%;
       align-self: flex-start;
     }
     .msg-card.mine {
       align-self: flex-end;
       background: #1d3557;
-      border-color: rgba(59,130,246,0.45);
+      border-color: rgba(59, 130, 246, 0.4);
     }
-    .msg-meta { font-size: 12px; margin-bottom: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .msg-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin-bottom: 5px;
+      flex-wrap: wrap;
+    }
     .sender-name { font-weight: 700; color: #38bdf8; }
-    .dept-badge { background: rgba(16,185,129,0.2); color: #34d399; padding: 1px 7px; border-radius: 999px; font-size: 11px; }
-    .msg-time { color: #94a3b8; font-size: 11px; }
-    .msg-text { font-size: 15px; line-height: 1.45; word-break: break-word; }
-    .reply-quote { background: rgba(0,0,0,0.25); border-left: 3px solid #3b82f6; padding: 4px 8px; border-radius: 5px; font-size: 12px; color: #cbd5e1; margin-bottom: 6px; }
-    .msg-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
-    .react-btn { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); color: #fff; border-radius: 999px; padding: 2px 8px; font-size: 12px; cursor: pointer; }
-    .react-btn.voted { border-color: #3b82f6; background: rgba(59,130,246,0.25); }
+    .dept-badge {
+      background: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+    }
+    .msg-time { color: var(--text-muted); font-size: 11px; }
+    .reply-quote {
+      background: rgba(0, 0, 0, 0.25);
+      border-left: 3px solid var(--primary);
+      padding: 5px 10px;
+      border-radius: 6px;
+      font-size: 13px;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .msg-text { font-size: 15px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
 
-    .poll-box { margin-top: 6px; background: #0f172a; border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 10px; min-width: 220px; }
-    .poll-q { font-weight: 700; color: #fbbf24; margin-bottom: 8px; font-size: 15px; }
-    .poll-opt { position: relative; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); border-radius: 7px; padding: 7px 10px; margin-bottom: 6px; cursor: pointer; overflow: hidden; display: flex; justify-content: space-between; font-size: 13px; }
-    .poll-bar { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(59,130,246,0.3); }
+    /* Poll Styling */
+    .poll-box {
+      margin-top: 8px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      min-width: 240px;
+    }
+    .poll-q { font-weight: 700; font-size: 16px; margin-bottom: 10px; color: #fbbf24; }
+    .poll-opt {
+      position: relative;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 7px;
+      cursor: pointer;
+      overflow: hidden;
+      display: flex;
+      justify-content: space-between;
+      font-size: 14px;
+    }
+    .poll-bar {
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      background: rgba(59, 130, 246, 0.3);
+      z-index: 0;
+      transition: width 0.3s;
+    }
     .poll-opt span { position: relative; z-index: 1; }
 
-    .reply-banner { display: none; background: #1e293b; padding: 7px 14px; border-top: 1px solid rgba(255,255,255,0.1); justify-content: space-between; align-items: center; font-size: 12px; color: #38bdf8; }
-    .composer { padding: 10px 14px; background: #1e293b; border-top: 1px solid rgba(255,255,255,0.1); display: flex; gap: 8px; }
-    .composer input { flex: 1; margin-bottom: 0; }
+    /* Reactions & Reply */
+    .msg-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+    .react-btn {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      color: #fff;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .react-btn.voted { border-color: var(--primary); background: rgba(59, 130, 246, 0.25); }
 
-    .modal-backdrop { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75); z-index: 1000; align-items: center; justify-content: center; padding: 16px; }
-    .modal-box { background: #1e293b; border: 1px solid rgba(255,255,255,0.15); border-radius: 14px; padding: 20px; width: 100%; max-width: 380px; }
+    /* Composer */
+    .reply-banner {
+      background: #1e293b;
+      padding: 8px 16px;
+      border-top: 1px solid var(--border);
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      color: #38bdf8;
+    }
+    .composer {
+      padding: 12px 16px;
+      background: var(--bg-sidebar);
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    .composer input {
+      flex: 1;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: #fff;
+      font-family: inherit;
+      font-size: 15px;
+    }
+
+    /* Poll Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.75);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 90;
+      padding: 16px;
+    }
+    .modal-box {
+      background: var(--bg-sidebar);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
 
     @media (max-width: 768px) {
-      .sidebar { position: fixed; top: 0; bottom: 0; left: 0; z-index: 900; transform: translateX(-100%); transition: transform 0.25s; }
+      .sidebar {
+        position: fixed;
+        top: 0; bottom: 0; left: 0;
+        z-index: 80;
+        transform: translateX(-100%);
+      }
       .sidebar.open { transform: translateX(0); }
-      .menu-btn { display: inline-block; }
+      .menu-toggle { display: inline-block; }
       .msg-card { max-width: 92%; }
     }
   </style>
 </head>
 <body>
 
+  <!-- Login Screen (No API prompt at all) -->
   <div id="loginScreen">
     <div class="login-card">
       <h1>প্রতিষ্ঠানের গ্রুপ চ্যাট</h1>
-      <p class="sub">সবার সাথে যুক্ত হয়ে মতামত ও আলোচনায় অংশ নিন</p>
+      <p>সবার সাথে যুক্ত হয়ে মতামত ও আলোচনায় অংশ নিন</p>
 
-      <button type="button" class="btn-google" onclick="handleGoogleLogin()">
-        <span style="font-weight:900; color:#ea4335;">G</span>
+      <button class="btn-google" id="googleLoginBtn">
+        <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="20" height="20" alt="G">
         <span>Google দিয়ে এক ক্লিকে ঢুকুন</span>
       </button>
 
-      <div class="divider">─── অথবা নাম দিয়ে সরাসরি ঢুকুন ───</div>
+      <div class="divider">অথবা নাম দিয়ে সরাসরি ঢুকুন</div>
 
-      <div>
-        <input type="text" id="quickName" class="input-field" placeholder="আপনার পূর্ণ নাম লিখুন..." />
+      <form class="quick-form" id="quickJoinForm">
+        <input type="text" id="quickName" class="input-field" placeholder="আপনার পূর্ণ নাম লিখুন..." required />
         <select id="quickDept" class="select-field">
           <option value="সাধারণ">বিভাগ: সাধারণ</option>
           <option value="প্রশাসন">বিভাগ: প্রশাসন</option>
@@ -243,44 +409,48 @@
           <option value="অ্যাকাউন্টস">বিভাগ: অ্যাকাউন্টস</option>
           <option value="অপারেশনস">বিভাগ: অপারেশনস</option>
         </select>
-        <button type="button" class="btn-primary full" onclick="handleQuickJoin()">চ্যাটে প্রবেশ করুন →</button>
-      </div>
-
-      <div id="statusMsg"></div>
+        <button type="submit" class="btn-primary">চ্যাটে প্রবেশ করুন →</button>
+      </form>
+      <p id="loginStatus" style="margin-top:12px; font-size:13px; color:#fb7185;"></p>
     </div>
   </div>
 
+  <!-- Sidebar -->
   <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
-      <h3>💬 গ্রুপ চ্যানেল</h3>
-      <button type="button" class="btn-sm menu-btn" onclick="toggleSidebar()">✕</button>
+      <h2>💬 গ্রুপ চ্যানেল</h2>
+      <button class="btn-sm" id="closeSidebarBtn" style="display:none;">✕</button>
     </div>
+
     <div class="channel-list" id="channelList"></div>
-    <div class="new-channel-box">
-      <input type="text" id="newChannelInput" class="input-field" placeholder="নতুন গ্রুপ..." />
-      <button type="button" class="btn-primary" onclick="createChannel()">+</button>
-    </div>
+
+    <form class="new-channel-box" id="newChannelForm">
+      <input type="text" id="newChannelInput" class="input-field" placeholder="নতুন গ্রুপের নাম..." required style="padding:8px 10px; font-size:14px;">
+      <button type="submit" class="btn-primary" style="padding:8px 12px;">+</button>
+    </form>
+
     <div class="user-footer">
       <div>
-        <div id="currentUserName" style="font-weight:700;">সদস্য</div>
-        <div id="currentUserDept" style="font-size:11px; color:#94a3b8;">সাধারণ</div>
+        <div id="currentUserName" style="font-weight:700;">ব্যবহারকারী</div>
+        <div id="currentUserDept" style="font-size:12px; color:var(--text-muted);">সাধারণ</div>
       </div>
-      <button type="button" class="btn-sm" onclick="handleLogout()">লগআউট</button>
+      <button class="btn-sm" id="logoutBtn">লগআউট</button>
     </div>
   </aside>
 
+  <!-- Main Chat Area -->
   <main class="main-chat">
     <header class="chat-header">
-      <div style="display:flex; align-items:center; gap:8px;">
-        <button type="button" class="btn-sm menu-btn" onclick="toggleSidebar()">☰</button>
+      <div class="header-left">
+        <button class="menu-toggle" id="menuToggleBtn">☰</button>
         <div>
           <h3 id="activeChannelTitle"># সাধারণ আলোচনা</h3>
-          <span id="dbStatus" style="font-size:11px; color:#34d399;">● অনলাইন সংযুক্ত</span>
+          <span style="font-size:12px; color:#34d399;">● অনলাইন লাইভ সংযুক্ত</span>
         </div>
       </div>
-      <div style="display:flex; gap:6px;">
-        <button type="button" class="btn-sm" onclick="openPollModal()">📊 ভোট/পোল</button>
-        <button type="button" class="btn-sm" onclick="copyShareLink()">🔗 লিংক কপি</button>
+      <div class="header-actions">
+        <button class="btn-sm" id="openPollBtn">📊 ভোট/পোল</button>
+        <button class="btn-sm" id="copyLinkBtn">🔗 লিংক কপি</button>
       </div>
     </header>
 
@@ -288,30 +458,32 @@
 
     <div class="reply-banner" id="replyBanner">
       <span id="replyBannerText">রিপ্লাই দিচ্ছেন...</span>
-      <button type="button" class="btn-sm" onclick="cancelReply()">✕</button>
+      <button class="btn-sm" id="cancelReplyBtn" style="padding:2px 8px;">✕</button>
     </div>
 
-    <div class="composer">
-      <input type="text" id="messageInput" class="input-field" placeholder="আপনার মতামত লিখুন..." onkeydown="if(event.key==='Enter') sendMessage()" />
-      <button type="button" class="btn-primary" onclick="sendMessage()">পাঠান ➤</button>
-    </div>
+    <form class="composer" id="messageForm">
+      <input type="text" id="messageInput" placeholder="আপনার মতামত লিখুন..." autocomplete="off" required />
+      <button type="submit" class="btn-primary">পাঠান ➤</button>
+    </form>
   </main>
 
+  <!-- Create Poll Modal -->
   <div class="modal-backdrop" id="pollModal">
     <div class="modal-box">
-      <h3 style="margin-bottom:10px;">নতুন মতামত জরিপ (Poll)</h3>
-      <input type="text" id="pollQuestion" class="input-field" placeholder="প্রশ্ন লিখুন..." />
-      <input type="text" id="pollOpt1" class="input-field" placeholder="অপশন ১" />
-      <input type="text" id="pollOpt2" class="input-field" placeholder="অপশন ২" />
-      <input type="text" id="pollOpt3" class="input-field" placeholder="অপশন ৩ (ঐচ্ছিক)" />
-      <div style="display:flex; gap:8px; justify-content:flex-end;">
-        <button type="button" class="btn-sm" onclick="closePollModal()">বাতিল</button>
-        <button type="button" class="btn-primary" onclick="submitPoll()">পোল পোস্ট করুন</button>
+      <h3>নতুন মতামত জরিপ (Poll)</h3>
+      <input type="text" id="pollQuestion" class="input-field" placeholder="প্রশ্ন লিখুন (যেমন: মিটিং কখন হবে?)">
+      <input type="text" id="pollOpt1" class="input-field" placeholder="অপশন ১">
+      <input type="text" id="pollOpt2" class="input-field" placeholder="অপশন ২">
+      <input type="text" id="pollOpt3" class="input-field" placeholder="অপশন ৩ (ঐচ্ছিক)">
+      <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:6px;">
+        <button type="button" class="btn-sm" id="closePollBtn">বাতিল</button>
+        <button type="button" class="btn-primary" id="submitPollBtn">পোল পোস্ট করুন</button>
       </div>
     </div>
   </div>
 
 <script>
+  // সরাসরি আপনার chatbox-c3286 প্রজেক্ট কনফিগ যুক্ত করা হয়েছে
   const firebaseConfig = {
     apiKey: "AIzaSyA5VM_s-gsY88oXUnl4pQJdKF35vKGUBLA",
     authDomain: "chatbox-c3286.firebaseapp.com",
@@ -322,18 +494,11 @@
     measurementId: "G-WL7RY7CR4J"
   };
 
-  let auth = null;
-  let db = null;
-  try {
-    if (window.firebase) {
-      firebase.initializeApp(firebaseConfig);
-      auth = firebase.auth();
-      db = firebase.firestore();
-    }
-  } catch (e) {
-    console.error("Firebase init error:", e);
-  }
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.firestore();
 
+  // State
   let currentUser = null;
   let activeChannelId = "general";
   let activeChannelName = "সাধারণ আলোচনা";
@@ -347,155 +512,148 @@
     { id: "feedback", name: "পরামর্শ বক্স" }
   ];
 
-  function setStatus(msg) {
-    const el = document.getElementById("statusMsg");
-    if (el) el.textContent = msg;
-  }
+  // DOM Refs
+  const loginScreen = document.getElementById("loginScreen");
+  const loginStatus = document.getElementById("loginStatus");
+  const googleLoginBtn = document.getElementById("googleLoginBtn");
+  const quickJoinForm = document.getElementById("quickJoinForm");
+  const channelList = document.getElementById("channelList");
+  const messagesArea = document.getElementById("messagesArea");
+  const activeChannelTitle = document.getElementById("activeChannelTitle");
+  const messageForm = document.getElementById("messageForm");
+  const messageInput = document.getElementById("messageInput");
+  const replyBanner = document.getElementById("replyBanner");
+  const replyBannerText = document.getElementById("replyBannerText");
+  const sidebar = document.getElementById("sidebar");
 
-  async function handleGoogleLogin() {
-    setStatus("Google লগইন চালু হচ্ছে...");
-    if (!auth || !window.firebase) {
-      setStatus("Google লগইন লোড হয়নি। নিচে নাম লিখে 'চ্যাটে প্রবেশ করুন' চাপুন।");
-      return;
-    }
+  // Google Sign-In
+  googleLoginBtn.addEventListener("click", async () => {
+    loginStatus.textContent = "Google-এর সাথে যুক্ত হচ্ছে...";
+    const provider = new firebase.auth.GoogleAuthProvider();
     try {
-      const provider = new firebase.auth.GoogleAuthProvider();
-      const res = await auth.signInWithPopup(provider);
-      const user = res.user;
-      const uid = user.uid;
-      const name = user.displayName || "Google সদস্য";
-      localStorage.setItem("org_chat_member", JSON.stringify({ uid, name, dept: "সাধারণ" }));
-      enterChat(uid, name, "সাধারণ");
+      await auth.signInWithPopup(provider);
     } catch (err) {
-      if (err && (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment")) {
-        try {
-          await auth.signInWithRedirect(new firebase.auth.GoogleAuthProvider());
-          return;
-        } catch (e2) {}
+      if (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment") {
+        auth.signInWithRedirect(provider);
+      } else {
+        loginStatus.textContent = "লগইন সমস্যা: " + err.message;
       }
-      setStatus("Google সাইন-ইন হয়নি (" + (err && (err.code || err.message) || "ত্রুটি") + ")। নিচে নাম লিখে সরাসরি ঢুকতে পারেন।");
     }
-  }
+  });
 
-  function handleQuickJoin() {
-    const nameInput = document.getElementById("quickName");
-    const deptSelect = document.getElementById("quickDept");
-    const name = ((nameInput && nameInput.value) || "").trim() || "সদস্য";
-    const dept = (deptSelect && deptSelect.value) || "সাধারণ";
-    const uid = "user_" + Math.random().toString(36).slice(2, 10);
+  // Quick Join (Name + Dept)
+  quickJoinForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = document.getElementById("quickName").value.trim();
+    const dept = document.getElementById("quickDept").value;
+    if (!name) return;
 
-    localStorage.setItem("org_chat_member", JSON.stringify({ uid, name, dept }));
-    enterChat(uid, name, dept);
+    localStorage.setItem("org_chat_profile", JSON.stringify({ name, dept }));
+    loginStatus.textContent = "প্রবেশ করা হচ্ছে...";
 
-    if (auth && !auth.currentUser) {
-      auth.signInAnonymously().catch(() => {});
+    try {
+      if (!auth.currentUser) {
+        await auth.signInAnonymously();
+      }
+      setupUserSession(auth.currentUser, name, dept);
+    } catch (err) {
+      // Anonymous auth বন্ধ থাকলেও লোকাল প্রোফাইল আইডি দিয়ে চলবে
+      setupUserSession({ uid: "guest_" + Date.now() }, name, dept);
     }
-  }
+  });
 
-  function enterChat(uid, name, dept) {
-    currentUser = { uid, name, dept };
+  // Auth State Listener
+  auth.onAuthStateChanged((user) => {
+    if (user) {
+      const saved = JSON.parse(localStorage.getItem("org_chat_profile") || "null");
+      const displayName = user.displayName || (saved && saved.name) || "সদস্য";
+      const dept = (saved && saved.dept) || "সাধারণ";
+      setupUserSession(user, displayName, dept);
+    }
+  });
+
+  function setupUserSession(user, name, dept) {
+    currentUser = { uid: user.uid, name, dept };
     document.getElementById("currentUserName").textContent = name;
     document.getElementById("currentUserDept").textContent = "বিভাগ: " + dept;
-    document.getElementById("loginScreen").style.display = "none";
-
-    loadChannels();
+    loginScreen.style.display = "none";
+    initChannels();
     selectChannel("general", "সাধারণ আলোচনা");
   }
 
-  function handleLogout() {
-    localStorage.removeItem("org_chat_member");
-    if (auth) auth.signOut().catch(() => {});
+  // Logout
+  document.getElementById("logoutBtn").addEventListener("click", async () => {
+    localStorage.removeItem("org_chat_profile");
+    await auth.signOut().catch(() => {});
     location.reload();
+  });
+
+  // Channels Sync
+  function initChannels() {
+    db.collection("channels").orderBy("createdAt", "asc").onSnapshot((snap) => {
+      const custom = [];
+      snap.forEach(doc => custom.push({ id: doc.id, ...doc.data() }));
+      renderChannels([...DEFAULT_CHANNELS, ...custom]);
+    }, () => {
+      renderChannels(DEFAULT_CHANNELS);
+    });
   }
 
-  function loadChannels() {
-    renderChannels(DEFAULT_CHANNELS);
-    if (!db) return;
-    try {
-      db.collection("channels").orderBy("createdAt", "asc").onSnapshot((snap) => {
-        const extra = [];
-        snap.forEach(d => extra.push({ id: d.id, ...d.data() }));
-        renderChannels([...DEFAULT_CHANNELS, ...extra]);
-      }, () => {});
-    } catch (e) {}
-  }
-
-  function renderChannels(list) {
-    const box = document.getElementById("channelList");
-    box.innerHTML = "";
-    list.forEach(ch => {
+  function renderChannels(channels) {
+    channelList.innerHTML = "";
+    channels.forEach(ch => {
       const div = document.createElement("div");
       div.className = "channel-item" + (ch.id === activeChannelId ? " active" : "");
       div.textContent = "# " + ch.name;
       div.onclick = () => {
         selectChannel(ch.id, ch.name);
-        document.getElementById("sidebar").classList.remove("open");
+        sidebar.classList.remove("open");
       };
-      box.appendChild(div);
+      channelList.appendChild(div);
     });
   }
 
-  async function createChannel() {
-    const inp = document.getElementById("newChannelInput");
-    const name = (inp.value || "").trim();
-    if (!name || !currentUser) return;
-    inp.value = "";
-    if (db) {
-      try {
-        const ref = await db.collection("channels").add({
-          name,
-          createdBy: currentUser.name,
-          createdAt: firebase.firestore.FieldValue.serverTimestamp()
-        });
-        selectChannel(ref.id, name);
-        return;
-      } catch (e) {
-        alert("Firestore-এ চ্যানেল সেভ করা যায়নি: " + e.message);
-      }
-    }
-    selectChannel("custom_" + Date.now(), name);
-  }
+  document.getElementById("newChannelForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("newChannelInput");
+    const name = input.value.trim();
+    if (!name) return;
+    input.value = "";
+    const docRef = await db.collection("channels").add({
+      name,
+      createdBy: currentUser.name,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    selectChannel(docRef.id, name);
+  });
 
+  // Select Channel & Listen to Messages
   function selectChannel(id, name) {
     activeChannelId = id;
     activeChannelName = name;
-    document.getElementById("activeChannelTitle").textContent = "# " + name;
+    activeChannelTitle.textContent = "# " + name;
     document.querySelectorAll(".channel-item").forEach(el => {
       el.classList.toggle("active", el.textContent === "# " + name);
     });
 
-    const area = document.getElementById("messagesArea");
-    area.innerHTML = `<p style="text-align:center; color:#94a3b8; margin-top:24px;">মেসেজ লোড হচ্ছে...</p>`;
-
-    if (unsubscribeMessages) {
-      unsubscribeMessages();
-      unsubscribeMessages = null;
-    }
-
-    if (!db) {
-      area.innerHTML = `<p style="text-align:center; color:#fbbf24; margin-top:24px;">Firestore কানেক্ট হয়নি।</p>`;
-      return;
-    }
+    if (unsubscribeMessages) unsubscribeMessages();
 
     unsubscribeMessages = db.collection("channels").doc(id).collection("messages")
       .orderBy("createdAt", "asc")
       .limitToLast(100)
       .onSnapshot((snap) => {
-        area.innerHTML = "";
+        messagesArea.innerHTML = "";
         if (snap.empty) {
-          area.innerHTML = `<p style="text-align:center; color:#94a3b8; margin-top:24px;">এই গ্রুপে এখনো কোনো মেসেজ নেই। প্রথম মেসেজটি লিখুন!</p>`;
+          messagesArea.innerHTML = `<p style="text-align:center; color:var(--text-muted); margin-top:30px;">এই গ্রুপে এখনো কোনো বার্তা নেই। প্রথম মতামতটি আপনিই লিখুন!</p>`;
           return;
         }
         snap.forEach(doc => renderMessage(doc.id, doc.data()));
-        area.scrollTop = area.scrollHeight;
-      }, (err) => {
-        area.innerHTML = `<p style="text-align:center; color:#fb7185; margin-top:24px;">Firestore অনুমতি/কানেকশন সমস্যা: ${esc(err.message)}</p>`;
+        messagesArea.scrollTop = messagesArea.scrollHeight;
       });
   }
 
   function renderMessage(id, data) {
-    const area = document.getElementById("messagesArea");
-    const isMine = currentUser && data.uid === currentUser.uid;
+    const isMine = data.uid === currentUser.uid;
     const card = document.createElement("div");
     card.className = "msg-card" + (isMine ? " mine" : "");
 
@@ -505,50 +663,58 @@
 
     let html = `
       <div class="msg-meta">
-        <span class="sender-name">${esc(data.sender || "সদস্য")}</span>
-        <span class="dept-badge">${esc(data.dept || "সাধারণ")}</span>
+        <span class="sender-name">${escapeHtml(data.sender || "সদস্য")}</span>
+        <span class="dept-badge">${escapeHtml(data.dept || "সাধারণ")}</span>
         <span class="msg-time">${timeStr}</span>
       </div>
     `;
 
     if (data.replyTo) {
-      html += `<div class="reply-quote">↩ <b>${esc(data.replyTo.sender)}:</b> ${esc(data.replyTo.text)}</div>`;
+      html += `<div class="reply-quote">↩ <b>${escapeHtml(data.replyTo.sender)}:</b> ${escapeHtml(data.replyTo.text)}</div>`;
     }
 
     if (data.type === "poll" && data.poll) {
-      const opts = data.poll.options || [];
-      const total = opts.reduce((s, o) => s + (o.voters ? o.voters.length : 0), 0);
-      html += `<div class="poll-box"><div class="poll-q">📊 ${esc(data.poll.question)}</div>`;
-      opts.forEach((opt, idx) => {
-        const cnt = opt.voters ? opt.voters.length : 0;
-        const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
-        html += `<div class="poll-opt" onclick="votePoll('${id}', ${idx})"><div class="poll-bar" style="width:${pct}%"></div><span>${esc(opt.text)}</span><span>${cnt} ভোট (${pct}%)</span></div>`;
+      const options = data.poll.options || [];
+      const totalVotes = options.reduce((sum, o) => sum + (o.voters ? o.voters.length : 0), 0);
+      html += `<div class="poll-box"><div class="poll-q">📊 ${escapeHtml(data.poll.question)}</div>`;
+      options.forEach((opt, idx) => {
+        const count = opt.voters ? opt.voters.length : 0;
+        const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
+        html += `
+          <div class="poll-opt" onclick="votePoll('${id}', ${idx})">
+            <div class="poll-bar" style="width:${pct}%"></div>
+            <span>${escapeHtml(opt.text)}</span>
+            <span>${count} ভোট (${pct}%)</span>
+          </div>
+        `;
       });
       html += `</div>`;
     } else {
-      html += `<div class="msg-text">${esc(data.text || "")}</div>`;
+      html += `<div class="msg-text">${escapeHtml(data.text || "")}</div>`;
     }
 
+    // Reactions
     const reactions = data.reactions || {};
+    const emojis = ["👍", "❤️", "💡", "✅"];
     html += `<div class="msg-actions">`;
-    ["👍", "❤️", "💡", "✅"].forEach(em => {
+    emojis.forEach(em => {
       const users = reactions[em] || [];
-      const voted = currentUser && users.includes(currentUser.uid);
-      html += `<button type="button" class="react-btn ${voted ? 'voted' : ''}" onclick="toggleReaction('${id}', '${em}')">${em} ${users.length || ""}</button>`;
+      const voted = users.includes(currentUser.uid);
+      html += `<button class="react-btn ${voted ? 'voted' : ''}" onclick="toggleReaction('${id}', '${em}')">${em} ${users.length || ""}</button>`;
     });
-    html += `<button type="button" class="react-btn" onclick="startReply('${esc(data.sender || 'সদস্য')}', '${esc(data.text || (data.poll && data.poll.question) || 'পোল')}')">↩ রিপ্লাই</button>`;
+    html += `<button class="react-btn" onclick="startReply('${id}', '${escapeHtml(data.sender)}', '${escapeHtml(data.text || data.poll?.question || 'পোল')}')">↩ রিপ্লাই</button>`;
     html += `</div>`;
 
     card.innerHTML = html;
-    area.appendChild(card);
+    messagesArea.appendChild(card);
   }
 
-  async function sendMessage() {
-    if (!currentUser) return alert("আগে লগইন করুন।");
-    const inp = document.getElementById("messageInput");
-    const text = (inp.value || "").trim();
+  // Send Text Message
+  messageForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const text = messageInput.value.trim();
     if (!text) return;
-    inp.value = "";
+    messageInput.value = "";
 
     const payload = {
       type: "text",
@@ -564,27 +730,25 @@
       cancelReply();
     }
 
-    try {
-      await db.collection("channels").doc(activeChannelId).collection("messages").add(payload);
-    } catch (err) {
-      alert("মেসেজ সেভ করা যায়নি: " + err.message);
-    }
-  }
+    await db.collection("channels").doc(activeChannelId).collection("messages").add(payload);
+  });
 
-  function startReply(sender, text) {
-    replyTarget = { sender, text: text.slice(0, 60) };
-    document.getElementById("replyBannerText").textContent = `${sender}-কে রিপ্লাই: "${replyTarget.text}"`;
-    document.getElementById("replyBanner").style.display = "flex";
-    document.getElementById("messageInput").focus();
-  }
+  // Reply Helpers
+  window.startReply = (id, sender, text) => {
+    replyTarget = { id, sender, text: text.slice(0, 60) };
+    replyBannerText.textContent = `${sender}-কে রিপ্লাই দিচ্ছেন: "${replyTarget.text}"`;
+    replyBanner.style.display = "flex";
+    messageInput.focus();
+  };
 
   function cancelReply() {
     replyTarget = null;
-    document.getElementById("replyBanner").style.display = "none";
+    replyBanner.style.display = "none";
   }
+  document.getElementById("cancelReplyBtn").addEventListener("click", cancelReply);
 
-  async function toggleReaction(msgId, emoji) {
-    if (!db || !currentUser) return;
+  // Emoji Reaction
+  window.toggleReaction = async (msgId, emoji) => {
     const ref = db.collection("channels").doc(activeChannelId).collection("messages").doc(msgId);
     const snap = await ref.get();
     if (!snap.exists) return;
@@ -595,18 +759,19 @@
     else list.push(currentUser.uid);
     reactions[emoji] = list;
     await ref.update({ reactions });
-  }
+  };
 
-  function openPollModal() { document.getElementById("pollModal").style.display = "flex"; }
-  function closePollModal() { document.getElementById("pollModal").style.display = "none"; }
+  // Poll Creation & Voting
+  const pollModal = document.getElementById("pollModal");
+  document.getElementById("openPollBtn").onclick = () => pollModal.style.display = "flex";
+  document.getElementById("closePollBtn").onclick = () => pollModal.style.display = "none";
 
-  async function submitPoll() {
-    if (!db || !currentUser) return;
+  document.getElementById("submitPollBtn").onclick = async () => {
     const q = document.getElementById("pollQuestion").value.trim();
     const o1 = document.getElementById("pollOpt1").value.trim();
     const o2 = document.getElementById("pollOpt2").value.trim();
     const o3 = document.getElementById("pollOpt3").value.trim();
-    if (!q || !o1 || !o2) return alert("প্রশ্ন এবং অন্তত ২টি অপশন লিখুন।");
+    if (!q || !o1 || !o2) return alert("প্রশ্ন এবং অন্তত ২টি অপশন দিন।");
 
     const options = [{ text: o1, voters: [] }, { text: o2, voters: [] }];
     if (o3) options.push({ text: o3, voters: [] });
@@ -625,11 +790,10 @@
     document.getElementById("pollOpt1").value = "";
     document.getElementById("pollOpt2").value = "";
     document.getElementById("pollOpt3").value = "";
-    closePollModal();
-  }
+    pollModal.style.display = "none";
+  };
 
-  async function votePoll(msgId, optIndex) {
-    if (!db || !currentUser) return;
+  window.votePoll = async (msgId, optIndex) => {
     const ref = db.collection("channels").doc(activeChannelId).collection("messages").doc(msgId);
     const snap = await ref.get();
     if (!snap.exists) return;
@@ -639,23 +803,21 @@
       if (i === optIndex) opt.voters.push(currentUser.uid);
     });
     await ref.update({ poll });
-  }
+  };
 
-  function copyShareLink() {
-    const url = window.location.origin + window.location.pathname;
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(() => alert("লিংক কপি হয়েছে:\n" + url)).catch(() => prompt("এই লিংকটি কপি করুন:", url));
-    } else {
-      prompt("এই লিংকটি কপি করুন:", url);
-    }
-  }
+  // Share Clean Link
+  document.getElementById("copyLinkBtn").onclick = () => {
+    const cleanUrl = window.location.origin + window.location.pathname;
+    navigator.clipboard.writeText(cleanUrl).then(() => {
+      alert("চ্যাট লিংক কপি হয়েছে! এখন সবার সাথে শেয়ার করুন:\n" + cleanUrl);
+    });
+  };
 
-  function toggleSidebar() {
-    document.getElementById("sidebar").classList.toggle("open");
-  }
+  // Mobile Menu Toggle
+  document.getElementById("menuToggleBtn").onclick = () => sidebar.classList.toggle("open");
 
-  function esc(str) {
-    return String(str || "").replace(/[&<>"']/g, m => ({
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({
       "&": "&", "<": "<", ">": ">", '"': """, "'": "'"
     }[m]));
   }
