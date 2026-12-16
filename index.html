@@ -1,0 +1,1945 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>প্রতিষ্ঠানের গ্রুপ চ্যাট ও মতামত বক্স</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Firebase Compat SDK (loaded safely with fallback check) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
+
+  <style>
+    body {
+      font-family: 'Hind Siliguri', sans-serif;
+      background-color: #070c16;
+      color: #f8fafc;
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.45);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.7);
+    }
+
+    .glass-panel {
+      background: rgba(13, 20, 36, 0.92);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .msg-appear {
+      animation: msgFadeIn 0.22s ease-out;
+    }
+
+    @keyframes msgFadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="fixed top-4 right-4 z-[70] flex flex-col gap-2 max-w-[92vw] sm:max-w-sm pointer-events-none"></div>
+
+  <!-- Firebase Setup Modal -->
+  <div id="firebaseSetupModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="w-full max-w-2xl bg-slate-900 border border-slate-700/90 rounded-2xl shadow-2xl p-4 sm:p-6 space-y-4 my-auto">
+      <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-lg sm:text-xl font-bold text-white flex items-center gap-2">
+            <span>🔥</span>
+            <span>Firebase সেটআপ ও অনলাইন সংযোগ</span>
+          </h2>
+          <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
+            Firebase কনফিগ যুক্ত করলে Google Sign-In ও রিয়েল-টাইম অনলাইন চ্যাট চালু হবে এবং লিংক শেয়ার করলে সবাই যুক্ত হতে পারবে।
+          </p>
+        </div>
+        <button type="button" id="closeFirebaseModalBtn" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition">✕</button>
+      </div>
+
+      <div class="p-3 rounded-xl bg-slate-950/85 border border-slate-800 text-xs text-slate-300 space-y-1.5 leading-relaxed">
+        <div class="font-bold text-sky-400">দ্রুত সেটআপ নির্দেশিকা:</div>
+        <div>১. <span class="text-white font-semibold">Firebase Console</span> থেকে প্রজেক্ট খুলে <span class="text-white font-semibold">Firestore Database</span> তৈরি করুন এবং Read/Write রুল চালু রাখুন।</div>
+        <div>২. <span class="text-white font-semibold">Authentication → Sign-in method</span> থেকে <span class="text-white font-semibold">Google</span> সক্রিয় করুন।</div>
+        <div>৩. নিচে আপনার Firebase Config JSON পেস্ট করে <span class="text-emerald-400 font-semibold">সংরক্ষণ ও কানেক্ট করুন</span> চাপুন, তারপর <span class="text-sky-300 font-semibold">লিঙ্ক কপি করুন</span> দিয়ে টিমকে পাঠান।</div>
+      </div>
+
+      <form id="firebaseSetupForm" class="space-y-3">
+        <div>
+          <label for="fbConfigJsonInput" class="block text-xs font-bold text-slate-300 mb-1.5">
+            Firebase Config JSON (অথবা key: value অবজেক্ট)
+          </label>
+          <textarea
+            id="fbConfigJsonInput"
+            rows="7"
+            placeholder='{"apiKey":"AIza...","authDomain":"your-project.firebaseapp.com","projectId":"your-project","storageBucket":"your-project.firebasestorage.app","messagingSenderId":"123456789","appId":"1:123456789:web:abcdef"}'
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-emerald-300 placeholder-slate-600 focus:outline-none focus:border-sky-500 text-xs font-mono leading-relaxed"
+          ></textarea>
+        </div>
+
+        <div id="fbModalFeedback" class="hidden text-xs rounded-xl px-3.5 py-2.5 border leading-relaxed"></div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <button
+            type="button"
+            id="clearFbConfigBtn"
+            class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
+          >
+            কনফিগ মুছে লোকাল মোডে যান
+          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              id="cancelFbModalBtn"
+              class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold transition"
+            >
+              বাতিল
+            </button>
+            <button
+              type="submit"
+              class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold transition"
+            >
+              সংরক্ষণ ও কানেক্ট করুন
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Profile & Google Sign-In Modal -->
+  <div id="profileModal" class="fixed inset-0 z-40 hidden bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl p-5 sm:p-6 space-y-4 my-auto">
+      <div class="flex items-start justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-2xl shrink-0">
+            🏢
+          </div>
+          <div>
+            <h2 class="text-lg sm:text-xl font-bold text-white">সদস্য পরিচিতি ও লগইন</h2>
+            <p class="text-xs text-slate-400">প্রতিষ্ঠানের গ্রুপ চ্যাটে যুক্ত হতে তথ্য দিন বা Google ব্যবহার করুন</p>
+          </div>
+        </div>
+        <button type="button" id="closeProfileModalBtn" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition">✕</button>
+      </div>
+
+      <!-- Google Sign-In Box -->
+      <div class="p-3.5 rounded-xl bg-slate-800/65 border border-slate-700/80 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-bold text-sky-300">Google অ্যাকাউন্ট</span>
+          <span id="googleConnectionBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 font-semibold">
+            অপেক্ষমাণ
+          </span>
+        </div>
+        <button
+          type="button"
+          id="googleSignInBtn"
+          class="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-sm flex items-center justify-center gap-2.5 shadow transition active:scale-[0.99]"
+        >
+          <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-xs font-extrabold flex items-center justify-center">G</span>
+          <span>Google দিয়ে সাইন ইন করুন</span>
+        </button>
+        <div id="googleAccountCard" class="hidden items-center justify-between gap-2 text-xs bg-emerald-950/50 border border-emerald-500/30 text-emerald-200 rounded-xl px-3 py-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <img id="googleAvatarImg" src="" alt="Avatar" class="w-6 h-6 rounded-full object-cover hidden shrink-0" />
+            <span id="googleAccountLabel" class="truncate font-semibold">Google যুক্ত</span>
+          </div>
+          <button type="button" id="googleSignOutBtn" class="text-[11px] text-rose-300 hover:text-rose-200 font-bold shrink-0">
+            লগআউট
+          </button>
+        </div>
+      </div>
+
+      <form id="profileForm" class="space-y-3.5">
+        <div>
+          <label for="inputMemberName" class="block text-sm font-semibold text-slate-300 mb-1">
+            আপনার নাম <span class="text-rose-400">*</span>
+          </label>
+          <input
+            type="text"
+            id="inputMemberName"
+            required
+            maxlength="40"
+            placeholder="যেমন: রাফিয়া ইসলাম"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 text-sm sm:text-base"
+          />
+        </div>
+
+        <div>
+          <label for="inputMemberDept" class="block text-sm font-semibold text-slate-300 mb-1">বিভাগ</label>
+          <select
+            id="inputMemberDept"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/90 border border-slate-700 text-white focus:outline-none focus:border-sky-500 text-sm sm:text-base"
+          >
+            <option value="সাধারণ">সাধারণ</option>
+            <option value="প্রশাসন">প্রশাসন</option>
+            <option value="আইটি">আইটি</option>
+            <option value="মার্কেটিং">মার্কেটিং</option>
+            <option value="অ্যাকাউন্টস">অ্যাকাউন্টস</option>
+            <option value="অপারেশনস">অপারেশনস</option>
+          </select>
+        </div>
+
+        <div>
+          <span class="block text-sm font-semibold text-slate-300 mb-1.5">প্রোফাইল ব্যাজ রঙ</span>
+          <div class="flex items-center gap-2.5" id="avatarColorPicker">
+            <button type="button" data-color="bg-sky-500" class="color-opt w-8 h-8 rounded-full bg-sky-500 ring-2 ring-white ring-offset-2 ring-offset-slate-900 transition"></button>
+            <button type="button" data-color="bg-emerald-500" class="color-opt w-8 h-8 rounded-full bg-emerald-500 hover:scale-105 transition"></button>
+            <button type="button" data-color="bg-amber-500" class="color-opt w-8 h-8 rounded-full bg-amber-500 hover:scale-105 transition"></button>
+            <button type="button" data-color="bg-purple-500" class="color-opt w-8 h-8 rounded-full bg-purple-500 hover:scale-105 transition"></button>
+            <button type="button" data-color="bg-rose-500" class="color-opt w-8 h-8 rounded-full bg-rose-500 hover:scale-105 transition"></button>
+            <button type="button" data-color="bg-indigo-500" class="color-opt w-8 h-8 rounded-full bg-indigo-500 hover:scale-105 transition"></button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm sm:text-base shadow-lg shadow-sky-500/20 transition active:scale-[0.99]"
+        >
+          গ্রুপ চ্যাটে যুক্ত হোন
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create Channel Modal -->
+  <div id="createChannelModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">নতুন গ্রুপ চ্যানেল তৈরি করুন</h3>
+        <button type="button" id="closeChannelModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+      </div>
+      <form id="createChannelForm" class="space-y-3.5">
+        <div>
+          <label for="newChannelName" class="block text-sm font-semibold text-slate-300 mb-1">গ্রুপের নাম <span class="text-rose-400">*</span></label>
+          <input
+            type="text"
+            id="newChannelName"
+            required
+            maxlength="36"
+            placeholder="যেমন: বার্ষিক সভা পরিকল্পনা"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 text-sm"
+          />
+        </div>
+        <div>
+          <label for="newChannelDept" class="block text-sm font-semibold text-slate-300 mb-1">সংশ্লিষ্ট বিভাগ ট্যাগ</label>
+          <select
+            id="newChannelDept"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white focus:outline-none focus:border-sky-500 text-sm"
+          >
+            <option value="সব বিভাগ">সব বিভাগ</option>
+            <option value="প্রশাসন">প্রশাসন</option>
+            <option value="আইটি">আইটি</option>
+            <option value="মার্কেটিং">মার্কেটিং</option>
+            <option value="অ্যাকাউন্টস">অ্যাকাউন্টস</option>
+            <option value="অপারেশনস">অপারেশনস</option>
+          </select>
+        </div>
+        <div>
+          <label for="newChannelDesc" class="block text-sm font-semibold text-slate-300 mb-1">সংক্ষিপ্ত বিবরণ</label>
+          <input
+            type="text"
+            id="newChannelDesc"
+            maxlength="110"
+            placeholder="এই গ্রুপে কী বিষয়ে মতামত দেওয়া হবে?"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 text-sm"
+          />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelChannelModalBtn" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-semibold">বাতিল</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm font-bold">তৈরি করুন</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Create Poll Modal -->
+  <div id="createPollModal" class="fixed inset-0 z-50 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl p-5 sm:p-6 space-y-4 my-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-white">📊 লাইভ মতামত জরিপ (Poll)</h3>
+        <button type="button" id="closePollModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+      </div>
+      <form id="createPollForm" class="space-y-3.5">
+        <div>
+          <label for="pollQuestionInput" class="block text-sm font-semibold text-slate-300 mb-1">মতামতের প্রশ্ন <span class="text-rose-400">*</span></label>
+          <input
+            type="text"
+            id="pollQuestionInput"
+            required
+            maxlength="120"
+            placeholder="যেমন: আগামী শুক্রবার অনলাইন মিটিং কোন সময়ে হলে ভালো হয়?"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-sm"
+          />
+        </div>
+
+        <div class="space-y-2" id="pollOptionsContainer">
+          <label class="block text-sm font-semibold text-slate-300">অপশনসমূহ (কমপক্ষে ২টি)</label>
+          <input type="text" required maxlength="60" placeholder="অপশন ১" class="poll-opt-input w-full px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-sm" />
+          <input type="text" required maxlength="60" placeholder="অপশন ২" class="poll-opt-input w-full px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-sm" />
+        </div>
+
+        <button type="button" id="addPollOptionBtn" class="text-xs font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
+          <span>＋</span> <span>আরও একটি অপশন যোগ করুন</span>
+        </button>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="cancelPollModalBtn" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-semibold">বাতিল</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-sm font-bold">পোল প্রকাশ করুন</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Layout Container -->
+  <div class="flex-1 flex flex-col lg:flex-row max-w-[1440px] w-full mx-auto min-h-screen lg:min-h-0 lg:h-screen lg:p-3 gap-0 lg:gap-3">
+
+    <!-- Mobile Backdrop -->
+    <div id="sidebarBackdrop" class="fixed inset-0 z-20 bg-slate-950/70 backdrop-blur-xs hidden lg:hidden"></div>
+
+    <!-- Sidebar: Channels & Members -->
+    <aside id="sidebarDrawer" class="fixed lg:static inset-y-0 left-0 z-30 w-72 sm:w-80 shrink-0 glass-panel lg:rounded-2xl flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out">
+      <!-- Org Header -->
+      <div class="p-4 border-b border-slate-800/90 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-500 to-indigo-600 flex items-center justify-center text-xl shadow-md shrink-0">
+            💬
+          </div>
+          <div class="min-w-0">
+            <h1 class="font-bold text-base text-white truncate">প্রতিষ্ঠান মতামত হাব</h1>
+            <div class="flex items-center gap-1.5 text-xs">
+              <span id="statusDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+              <span id="connectionModeLabel" class="text-amber-300 font-semibold truncate">লোকাল প্রিভিউ মোড</span>
+            </div>
+          </div>
+        </div>
+        <button type="button" id="closeSidebarBtn" class="lg:hidden p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800">✕</button>
+      </div>
+
+      <!-- Firebase Status Card -->
+      <div id="firebaseStatusCard" class="mx-3 mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span id="fbCardTitle" class="text-xs font-bold text-amber-300">Firebase কনফিগ যুক্ত নয়</span>
+          <button
+            type="button"
+            id="openFbModalSidebarBtn"
+            class="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-bold transition shrink-0"
+          >
+            Firebase কানেক্ট করুন
+          </button>
+        </div>
+        <p id="fbCardDesc" class="text-[11px] text-slate-300 leading-relaxed">
+          এখন লোকাল ব্রাউজারে পরীক্ষা চলছে। সবার সাথে রিয়েল-টাইম অনলাইন চ্যাট করতে Firebase কানেক্ট করুন।
+        </p>
+      </div>
+
+      <!-- Channels & Active Members -->
+      <div class="flex-1 overflow-y-auto p-3 space-y-5">
+        <div>
+          <div class="flex items-center justify-between px-2 mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">গ্রুপ চ্যানেলসমূহ</span>
+            <button
+              type="button"
+              id="openCreateChannelBtn"
+              title="নতুন গ্রুপ তৈরি করুন"
+              class="text-xs font-bold text-sky-400 hover:text-sky-300 bg-sky-500/10 hover:bg-sky-500/20 px-2 py-1 rounded-lg transition"
+            >
+              + নতুন গ্রুপ
+            </button>
+          </div>
+          <div id="channelsList" class="space-y-1"></div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between px-2 mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">যুক্ত সদস্যবৃন্দ</span>
+            <span id="onlineCountBadge" class="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">০ জন</span>
+          </div>
+          <div id="membersList" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <!-- Current User Footer -->
+      <div class="p-3 border-t border-slate-800/90 bg-slate-900/70 lg:rounded-b-2xl">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div id="sidebarUserAvatar" class="w-9 h-9 rounded-full bg-sky-500 flex items-center justify-center font-bold text-white text-sm shrink-0 overflow-hidden">
+              স
+            </div>
+            <div class="min-w-0">
+              <div id="sidebarUserName" class="text-sm font-bold text-white truncate">সদস্য</div>
+              <div id="sidebarUserDept" class="text-xs text-slate-400 truncate">সাধারণ</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            id="openProfileBtn"
+            class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 transition shrink-0"
+          >
+            প্রোফাইল
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Chat Area -->
+    <main class="flex-1 flex flex-col glass-panel lg:rounded-2xl min-w-0 min-h-[75vh] lg:min-h-0 overflow-hidden">
+      <!-- Top Banner when Firebase is not configured -->
+      <div id="topUnconfiguredBanner" class="px-3 sm:px-4 py-2 bg-amber-500/15 border-b border-amber-500/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 text-amber-200">
+          <span>⚠️</span>
+          <span>অনলাইন মাল্টি-ইউজার সিঙ্কের জন্য Firebase কনফিগ সেট করুন। এখন লোকাল মোডে মতামত সেভ হচ্ছে।</span>
+        </div>
+        <button
+          type="button"
+          id="openFbModalBannerBtn"
+          class="px-3 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold transition shrink-0"
+        >
+          Firebase কানেক্ট করুন
+        </button>
+      </div>
+
+      <!-- Channel Header -->
+      <header class="px-3 sm:px-5 py-3 border-b border-slate-800/90 flex items-center justify-between gap-2 bg-slate-900/50">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button
+            type="button"
+            id="openSidebarBtn"
+            class="lg:hidden p-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 text-slate-200 text-base shrink-0"
+            aria-label="মেনু খুলুন"
+          >
+            ☰
+          </button>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 id="activeChannelTitle" class="text-base sm:text-lg font-bold text-white truncate"># সাধারণ আলোচনা</h2>
+              <span id="activeChannelDeptBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                সব বিভাগ
+              </span>
+            </div>
+            <p id="activeChannelDesc" class="text-xs text-slate-400 truncate">
+              প্রতিষ্ঠানের সবার দৈনন্দিন আলোচনা ও মতামত বিনিময়
+            </p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <button
+            type="button"
+            id="copyShareLinkBtn"
+            class="px-2.5 sm:px-3 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 border border-sky-500/35 text-xs font-bold flex items-center gap-1.5 transition"
+          >
+            <span>🔗</span>
+            <span class="hidden sm:inline">লিঙ্ক কপি করুন</span>
+          </button>
+          <button
+            type="button"
+            id="openPollBtn"
+            class="px-2.5 sm:px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/35 text-xs font-bold flex items-center gap-1.5 transition"
+          >
+            <span>📊</span>
+            <span class="hidden sm:inline">পোল তৈরি</span>
+          </button>
+          <button
+            type="button"
+            id="quickGoogleHeaderBtn"
+            class="px-2.5 sm:px-3 py-2 rounded-xl bg-white/95 hover:bg-white text-slate-900 text-xs font-bold flex items-center gap-1.5 transition"
+          >
+            <span class="w-4 h-4 rounded-full bg-blue-600 text-white text-[10px] font-extrabold flex items-center justify-center">G</span>
+            <span id="headerAuthBtnText" class="hidden md:inline">Google লগইন</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Firestore / Network Notice Bar (shown only when an error occurs) -->
+      <div id="runtimeErrorBar" class="hidden px-4 py-2.5 bg-rose-950/80 border-b border-rose-500/40 text-xs text-rose-200 flex items-center justify-between gap-3">
+        <span id="runtimeErrorText"></span>
+        <button type="button" id="dismissErrorBarBtn" class="text-rose-300 hover:text-white font-bold shrink-0">✕</button>
+      </div>
+
+      <!-- Messages Feed -->
+      <div id="messagesFeed" class="flex-1 overflow-y-auto p-3 sm:p-5 space-y-3.5"></div>
+
+      <!-- Reply Preview Bar -->
+      <div id="replyPreviewBar" class="hidden mx-3 sm:mx-5 mb-2 px-3.5 py-2 rounded-xl bg-slate-800/90 border-l-4 border-sky-400 flex items-center justify-between gap-2">
+        <div class="min-w-0 text-xs">
+          <div class="text-sky-300 font-bold">রিপ্লাই দিচ্ছেন: <span id="replyTargetAuthor"></span></div>
+          <div id="replyTargetSnippet" class="text-slate-300 truncate"></div>
+        </div>
+        <button type="button" id="cancelReplyBtn" class="p-1 text-slate-400 hover:text-white text-sm">✕</button>
+      </div>
+
+      <!-- Message Composer -->
+      <form id="messageForm" class="p-3 sm:p-4 border-t border-slate-800/90 bg-slate-900/60 flex items-end gap-2">
+        <div class="flex-1 min-w-0">
+          <textarea
+            id="messageInput"
+            rows="1"
+            maxlength="1500"
+            placeholder="এই গ্রুপে আপনার মতামত বা বার্তা লিখুন... (Enter চাপলে পাঠানো যাবে)"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-800/95 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500 text-sm sm:text-base resize-none max-h-32 leading-relaxed"
+          ></textarea>
+        </div>
+        <button
+          type="submit"
+          id="sendMessageBtn"
+          class="px-4 sm:px-5 py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm sm:text-base shadow-md shadow-sky-500/20 transition active:scale-[0.98] shrink-0"
+        >
+          পাঠান
+        </button>
+      </form>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Storage Keys
+      const FB_CFG_STORAGE_KEY = 'org_chat_fb_cfg_v1';
+      const LOCAL_STATE_STORAGE_KEY = 'org_chat_local_state_v1';
+      const PROFILE_STORAGE_KEY = 'org_chat_profile_v1';
+
+      // Default Group Channels
+      const DEFAULT_CHANNELS = [
+        {
+          id: 'general',
+          name: 'সাধারণ আলোচনা',
+          dept: 'সব বিভাগ',
+          desc: 'প্রতিষ্ঠানের সবার দৈনন্দিন আলোচনা ও মতামত বিনিময়',
+          createdAt: 1700000001000
+        },
+        {
+          id: 'notices',
+          name: 'জরুরি নোটিশ ও মতামত',
+          dept: 'প্রশাসন',
+          desc: 'গুরুত্বপূর্ণ ঘোষণা এবং সবার সম্মিলিত সিদ্ধান্ত',
+          createdAt: 1700000002000
+        },
+        {
+          id: 'projects',
+          name: 'প্রজেক্ট ও পরিকল্পনা',
+          dept: 'অপারেশনস',
+          desc: 'চলমান কাজ, টাস্ক আপডেট ও নতুন আইডিয়া',
+          createdAt: 1700000003000
+        },
+        {
+          id: 'suggestions',
+          name: 'পরামর্শ বক্স',
+          dept: 'সব বিভাগ',
+          desc: 'প্রতিষ্ঠানের উন্নয়নে যেকোনো গঠনমূলক পরামর্শ দিন',
+          createdAt: 1700000004000
+        }
+      ];
+
+      const REACTION_EMOJIS = ['👍', '❤️', '💡', '✅'];
+
+      // DOM References
+      const dom = {
+        toastContainer: document.getElementById('toastContainer'),
+        firebaseSetupModal: document.getElementById('firebaseSetupModal'),
+        closeFirebaseModalBtn: document.getElementById('closeFirebaseModalBtn'),
+        cancelFbModalBtn: document.getElementById('cancelFbModalBtn'),
+        clearFbConfigBtn: document.getElementById('clearFbConfigBtn'),
+        firebaseSetupForm: document.getElementById('firebaseSetupForm'),
+        fbConfigJsonInput: document.getElementById('fbConfigJsonInput'),
+        fbModalFeedback: document.getElementById('fbModalFeedback'),
+
+        profileModal: document.getElementById('profileModal'),
+        closeProfileModalBtn: document.getElementById('closeProfileModalBtn'),
+        googleSignInBtn: document.getElementById('googleSignInBtn'),
+        googleSignOutBtn: document.getElementById('googleSignOutBtn'),
+        googleConnectionBadge: document.getElementById('googleConnectionBadge'),
+        googleAccountCard: document.getElementById('googleAccountCard'),
+        googleAvatarImg: document.getElementById('googleAvatarImg'),
+        googleAccountLabel: document.getElementById('googleAccountLabel'),
+        profileForm: document.getElementById('profileForm'),
+        inputMemberName: document.getElementById('inputMemberName'),
+        inputMemberDept: document.getElementById('inputMemberDept'),
+        avatarColorPicker: document.getElementById('avatarColorPicker'),
+
+        createChannelModal: document.getElementById('createChannelModal'),
+        closeChannelModalBtn: document.getElementById('closeChannelModalBtn'),
+        cancelChannelModalBtn: document.getElementById('cancelChannelModalBtn'),
+        createChannelForm: document.getElementById('createChannelForm'),
+        newChannelName: document.getElementById('newChannelName'),
+        newChannelDept: document.getElementById('newChannelDept'),
+        newChannelDesc: document.getElementById('newChannelDesc'),
+
+        createPollModal: document.getElementById('createPollModal'),
+        closePollModalBtn: document.getElementById('closePollModalBtn'),
+        cancelPollModalBtn: document.getElementById('cancelPollModalBtn'),
+        createPollForm: document.getElementById('createPollForm'),
+        pollQuestionInput: document.getElementById('pollQuestionInput'),
+        pollOptionsContainer: document.getElementById('pollOptionsContainer'),
+        addPollOptionBtn: document.getElementById('addPollOptionBtn'),
+
+        sidebarDrawer: document.getElementById('sidebarDrawer'),
+        sidebarBackdrop: document.getElementById('sidebarBackdrop'),
+        openSidebarBtn: document.getElementById('openSidebarBtn'),
+        closeSidebarBtn: document.getElementById('closeSidebarBtn'),
+
+        statusDot: document.getElementById('statusDot'),
+        connectionModeLabel: document.getElementById('connectionModeLabel'),
+        firebaseStatusCard: document.getElementById('firebaseStatusCard'),
+        fbCardTitle: document.getElementById('fbCardTitle'),
+        fbCardDesc: document.getElementById('fbCardDesc'),
+        openFbModalSidebarBtn: document.getElementById('openFbModalSidebarBtn'),
+        openFbModalBannerBtn: document.getElementById('openFbModalBannerBtn'),
+        topUnconfiguredBanner: document.getElementById('topUnconfiguredBanner'),
+
+        channelsList: document.getElementById('channelsList'),
+        membersList: document.getElementById('membersList'),
+        onlineCountBadge: document.getElementById('onlineCountBadge'),
+        openCreateChannelBtn: document.getElementById('openCreateChannelBtn'),
+
+        sidebarUserAvatar: document.getElementById('sidebarUserAvatar'),
+        sidebarUserName: document.getElementById('sidebarUserName'),
+        sidebarUserDept: document.getElementById('sidebarUserDept'),
+        openProfileBtn: document.getElementById('openProfileBtn'),
+
+        activeChannelTitle: document.getElementById('activeChannelTitle'),
+        activeChannelDeptBadge: document.getElementById('activeChannelDeptBadge'),
+        activeChannelDesc: document.getElementById('activeChannelDesc'),
+        copyShareLinkBtn: document.getElementById('copyShareLinkBtn'),
+        openPollBtn: document.getElementById('openPollBtn'),
+        quickGoogleHeaderBtn: document.getElementById('quickGoogleHeaderBtn'),
+        headerAuthBtnText: document.getElementById('headerAuthBtnText'),
+
+        runtimeErrorBar: document.getElementById('runtimeErrorBar'),
+        runtimeErrorText: document.getElementById('runtimeErrorText'),
+        dismissErrorBarBtn: document.getElementById('dismissErrorBarBtn'),
+
+        messagesFeed: document.getElementById('messagesFeed'),
+        replyPreviewBar: document.getElementById('replyPreviewBar'),
+        replyTargetAuthor: document.getElementById('replyTargetAuthor'),
+        replyTargetSnippet: document.getElementById('replyTargetSnippet'),
+        cancelReplyBtn: document.getElementById('cancelReplyBtn'),
+        messageForm: document.getElementById('messageForm'),
+        messageInput: document.getElementById('messageInput'),
+        sendMessageBtn: document.getElementById('sendMessageBtn')
+      };
+
+      // Application State
+      const state = {
+        profile: {
+          uid: 'local-' + Math.random().toString(36).slice(2, 10),
+          name: '',
+          dept: 'সাধারণ',
+          color: 'bg-sky-500',
+          email: '',
+          photoURL: '',
+          isGoogle: false
+        },
+        fbConfig: null,
+        fbInitialized: false,
+        fbDb: null,
+        fbAuth: null,
+        authUser: null,
+        unsubChannels: null,
+        unsubMessages: null,
+        channels: [],
+        messages: [],
+        activeChannelId: 'general',
+        replyTo: null
+      };
+
+      // Utility Functions
+      function showToast(message, type) {
+        const toast = document.createElement('div');
+        const palette =
+          type === 'error'
+            ? 'bg-rose-950/95 border-rose-500/50 text-rose-100'
+            : type === 'success'
+            ? 'bg-emerald-950/95 border-emerald-500/50 text-emerald-100'
+            : 'bg-slate-900/95 border-sky-500/40 text-slate-100';
+
+        toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-medium transition-all duration-300 ${palette}`;
+        toast.textContent = message;
+        dom.toastContainer.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(-6px)';
+          setTimeout(() => toast.remove(), 280);
+        }, 3200);
+      }
+
+      function showRuntimeError(msg) {
+        dom.runtimeErrorText.textContent = msg;
+        dom.runtimeErrorBar.classList.remove('hidden');
+      }
+
+      function clearRuntimeError() {
+        dom.runtimeErrorBar.classList.add('hidden');
+        dom.runtimeErrorText.textContent = '';
+      }
+
+      function escapeHtml(text) {
+        return String(text || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatBnTime(timestamp) {
+        const ts = Number(timestamp) || Date.now();
+        try {
+          return new Date(ts).toLocaleTimeString('bn-BD', {
+            hour: '2-digit',
+            minute: '2-digit'
+          });
+        } catch (e) {
+          return '';
+        }
+      }
+
+      function getActorKey() {
+        if (state.authUser && state.authUser.uid) return state.authUser.uid;
+        return state.profile.uid;
+      }
+
+      function getActorName() {
+        if (state.profile.name && state.profile.name.trim()) return state.profile.name.trim();
+        if (state.authUser && state.authUser.displayName) return state.authUser.displayName.trim();
+        return 'প্রতিষ্ঠান সদস্য';
+      }
+
+      // Base64 helpers for #cfg= URL hash
+      function encodeConfigToHash(cfgObj) {
+        const jsonStr = JSON.stringify(cfgObj);
+        const bytes = new TextEncoder().encode(jsonStr);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      }
+
+      function decodeConfigFromHash() {
+        try {
+          const hash = window.location.hash || '';
+          const match = hash.match(/cfg=([A-Za-z0-9\-_]+)/);
+          if (!match || !match[1]) return null;
+          let base64 = match[1].replace(/-/g, '+').replace(/_/g, '/');
+          while (base64.length % 4) base64 += '=';
+          const binary = atob(base64);
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+          }
+          const jsonStr = new TextDecoder().decode(bytes);
+          return parseFirebaseConfigFlexible(jsonStr);
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function parseFirebaseConfigFlexible(rawInput) {
+        if (!rawInput) return null;
+        if (typeof rawInput === 'object') {
+          if (rawInput.apiKey && rawInput.projectId) return rawInput;
+          return null;
+        }
+        const trimmed = String(rawInput).trim();
+        if (!trimmed) return null;
+
+        let parsed = null;
+        try {
+          parsed = JSON.parse(trimmed);
+        } catch (e1) {
+          try {
+            // Handle JS-style object literals like { apiKey: "...", projectId: "..." }
+            const cleaned = trimmed
+              .replace(/const\s+firebaseConfig\s*=\s*/i, '')
+              .replace(/;\s*$/, '')
+              .replace(/,\s*([}\]])/g, '$1')
+              .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
+              .replace(/'/g, '"');
+            parsed = JSON.parse(cleaned);
+          } catch (e2) {
+            return null;
+          }
+        }
+
+        if (parsed && typeof parsed === 'object' && parsed.apiKey && parsed.projectId) {
+          return {
+            apiKey: String(parsed.apiKey).trim(),
+            authDomain: parsed.authDomain ? String(parsed.authDomain).trim() : `${String(parsed.projectId).trim()}.firebaseapp.com`,
+            projectId: String(parsed.projectId).trim(),
+            storageBucket: parsed.storageBucket ? String(parsed.storageBucket).trim() : '',
+            messagingSenderId: parsed.messagingSenderId ? String(parsed.messagingSenderId).trim() : '',
+            appId: parsed.appId ? String(parsed.appId).trim() : ''
+          };
+        }
+        return null;
+      }
+
+      // Local Storage Persistence (for fallback & profile)
+      function loadProfileFromStorage() {
+        try {
+          const raw = localStorage.getItem(PROFILE_STORAGE_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            state.profile = Object.assign({}, state.profile, p);
+          }
+        } catch (e) {}
+      }
+
+      function saveProfileToStorage() {
+        try {
+          localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(state.profile));
+        } catch (e) {}
+      }
+
+      function loadLocalState() {
+        try {
+          const raw = localStorage.getItem(LOCAL_STATE_STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            state.channels = Array.isArray(parsed.channels) && parsed.channels.length
+              ? parsed.channels
+              : DEFAULT_CHANNELS.slice();
+            state.messages = Array.isArray(parsed.messages) ? parsed.messages : [];
+            if (parsed.activeChannelId) {
+              state.activeChannelId = parsed.activeChannelId;
+            }
+          } else {
+            state.channels = DEFAULT_CHANNELS.slice();
+            state.messages = [
+              {
+                id: 'welcome-msg-1',
+                channelId: 'general',
+                type: 'text',
+                text: 'স্বাগতম! এটি প্রতিষ্ঠানের গ্রুপ চ্যাট ও মতামত বক্স। এখানে সবাই একসাথে মতামত, পরামর্শ ও লাইভ পোলে অংশ নিতে পারবেন।',
+                authorId: 'system-welcome',
+                authorName: 'প্রতিষ্ঠান পোর্টাল',
+                authorDept: 'প্রশাসন',
+                authorColor: 'bg-indigo-500',
+                authorPhoto: '',
+                replyTo: null,
+                reactions: { '👍': ['system-welcome'], '💡': [] },
+                createdAt: Date.now() - 60000
+              }
+            ];
+            saveLocalState();
+          }
+        } catch (e) {
+          state.channels = DEFAULT_CHANNELS.slice();
+          state.messages = [];
+        }
+      }
+
+      function saveLocalState() {
+        try {
+          localStorage.setItem(
+            LOCAL_STATE_STORAGE_KEY,
+            JSON.stringify({
+              channels: state.channels,
+              messages: state.messages,
+              activeChannelId: state.activeChannelId
+            })
+          );
+        } catch (e) {}
+      }
+
+      // Profile & Auth UI Synchronization
+      function syncProfileAndAuthUI() {
+        const displayName = getActorName();
+        const initial = displayName.charAt(0) || 'স';
+
+        if (state.profile.photoURL) {
+          dom.sidebarUserAvatar.innerHTML = `<img src="${escapeHtml(state.profile.photoURL)}" alt="avatar" class="w-full h-full object-cover" />`;
+          dom.sidebarUserAvatar.className = 'w-9 h-9 rounded-full overflow-hidden shrink-0 border border-slate-600';
+        } else {
+          dom.sidebarUserAvatar.textContent = initial;
+          dom.sidebarUserAvatar.className = `w-9 h-9 rounded-full ${state.profile.color || 'bg-sky-500'} flex items-center justify-center font-bold text-white text-sm shrink-0`;
+        }
+
+        dom.sidebarUserName.textContent = displayName;
+        dom.sidebarUserDept.textContent = state.profile.email
+          ? `${state.profile.dept} • ${state.profile.email}`
+          : state.profile.dept;
+
+        dom.inputMemberName.value = state.profile.name || '';
+        dom.inputMemberDept.value = state.profile.dept || 'সাধারণ';
+
+        dom.avatarColorPicker.querySelectorAll('.color-opt').forEach((btn) => {
+          const isSelected = btn.getAttribute('data-color') === state.profile.color;
+          btn.classList.toggle('ring-2', isSelected);
+          btn.classList.toggle('ring-white', isSelected);
+          btn.classList.toggle('ring-offset-2', isSelected);
+          btn.classList.toggle('ring-offset-slate-900', isSelected);
+        });
+
+        if (state.authUser) {
+          dom.googleConnectionBadge.textContent = 'Google যুক্ত';
+          dom.googleConnectionBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold';
+          dom.googleAccountCard.classList.remove('hidden');
+          dom.googleAccountCard.classList.add('flex');
+          dom.googleAccountLabel.textContent = state.authUser.email
+            ? `${state.authUser.displayName || 'সদস্য'} (${state.authUser.email})`
+            : (state.authUser.displayName || 'Google অ্যাকাউন্ট');
+
+          if (state.authUser.photoURL) {
+            dom.googleAvatarImg.src = state.authUser.photoURL;
+            dom.googleAvatarImg.classList.remove('hidden');
+          } else {
+            dom.googleAvatarImg.classList.add('hidden');
+          }
+          dom.headerAuthBtnText.textContent = state.authUser.displayName ? state.authUser.displayName.split(' ')[0] : 'Google যুক্ত';
+        } else {
+          dom.googleConnectionBadge.textContent = state.fbConfig ? 'সাইন ইন হয়নি' : 'Firebase প্রয়োজন';
+          dom.googleConnectionBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 font-semibold';
+          dom.googleAccountCard.classList.add('hidden');
+          dom.googleAccountCard.classList.remove('flex');
+          dom.headerAuthBtnText.textContent = 'Google লগইন';
+        }
+
+        renderMembers();
+      }
+
+      function syncConnectionBannerUI() {
+        if (state.fbConfig && state.fbInitialized) {
+          dom.statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0';
+          dom.connectionModeLabel.textContent = `অনলাইন সিঙ্ক (${state.fbConfig.projectId})`;
+          dom.connectionModeLabel.className = 'text-emerald-300 font-semibold truncate';
+
+          dom.firebaseStatusCard.className = 'mx-3 mt-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/35 space-y-2';
+          dom.fbCardTitle.textContent = '✓ অনলাইন Firebase সংযুক্ত';
+          dom.fbCardTitle.className = 'text-xs font-bold text-emerald-300';
+          dom.fbCardDesc.textContent = `প্রজেক্ট "${state.fbConfig.projectId}" লাইভ চলছে। লিংক কপি করে টিমকে পাঠান।`;
+          dom.openFbModalSidebarBtn.textContent = 'কনফিগ দেখুন';
+          dom.openFbModalSidebarBtn.className = 'px-2.5 py-1 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-[11px] font-bold transition shrink-0';
+
+          dom.topUnconfiguredBanner.classList.add('hidden');
+        } else {
+          dom.statusDot.className = 'w-2 h-2 rounded-full bg-amber-400 shrink-0';
+          dom.connectionModeLabel.textContent = 'লোকাল প্রিভিউ মোড';
+          dom.connectionModeLabel.className = 'text-amber-300 font-semibold truncate';
+
+          dom.firebaseStatusCard.className = 'mx-3 mt-3 p-3 rounded-xl bg-amber-500/10 border border-amber-500/35 space-y-2';
+          dom.fbCardTitle.textContent = 'Firebase কনফিগ যুক্ত নয়';
+          dom.fbCardTitle.className = 'text-xs font-bold text-amber-300';
+          dom.fbCardDesc.textContent = 'এখন লোকাল ব্রাউজারে কাজ চলছে। সবার সাথে অনলাইনে যুক্ত হতে Firebase কানেক্ট করুন।';
+          dom.openFbModalSidebarBtn.textContent = 'Firebase কানেক্ট করুন';
+          dom.openFbModalSidebarBtn.className = 'px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 text-[11px] font-bold transition shrink-0';
+
+          dom.topUnconfiguredBanner.classList.remove('hidden');
+        }
+      }
+
+      // Firebase SDK Loader & Initialization
+      function waitForFirebaseSdk(timeoutMs) {
+        return new Promise((resolve) => {
+          const start = Date.now();
+          function check() {
+            if (
+              window.firebase &&
+              typeof window.firebase.initializeApp === 'function' &&
+              typeof window.firebase.firestore === 'function' &&
+              typeof window.firebase.auth === 'function'
+            ) {
+              resolve(true);
+              return;
+            }
+            if (Date.now() - start >= timeoutMs) {
+              resolve(false);
+              return;
+            }
+            setTimeout(check, 80);
+          }
+          check();
+        });
+      }
+
+      function detachFirebaseListeners() {
+        try {
+          if (typeof state.unsubChannels === 'function') state.unsubChannels();
+          if (typeof state.unsubMessages === 'function') state.unsubMessages();
+        } catch (e) {}
+        state.unsubChannels = null;
+        state.unsubMessages = null;
+      }
+
+      async function initFirebaseIfConfigured(showFeedbackInModal) {
+        if (!state.fbConfig || !state.fbConfig.apiKey || !state.fbConfig.projectId) {
+          state.fbInitialized = false;
+          syncConnectionBannerUI();
+          return false;
+        }
+
+        const sdkReady = await waitForFirebaseSdk(4500);
+        if (!sdkReady) {
+          const errMsg = 'Firebase SDK লোড হতে সময় নিচ্ছে বা নেটওয়ার্ক ব্লক করা আছে। এখন লোকাল মোডে ব্যবহার করতে পারেন।';
+          showRuntimeError(errMsg);
+          if (showFeedbackInModal) {
+            dom.fbModalFeedback.className = 'text-xs rounded-xl px-3.5 py-2.5 border bg-rose-950/80 border-rose-500/40 text-rose-200';
+            dom.fbModalFeedback.textContent = errMsg;
+            dom.fbModalFeedback.classList.remove('hidden');
+          }
+          state.fbInitialized = false;
+          syncConnectionBannerUI();
+          return false;
+        }
+
+        try {
+          detachFirebaseListeners();
+
+          if (!window.firebase.apps || window.firebase.apps.length === 0) {
+            window.firebase.initializeApp(state.fbConfig);
+          }
+
+          state.fbAuth = window.firebase.auth();
+          state.fbDb = window.firebase.firestore();
+          state.fbInitialized = true;
+          clearRuntimeError();
+          syncConnectionBannerUI();
+
+          // Handle redirect result if mobile/popup fallback was used
+          state.fbAuth.getRedirectResult().then((res) => {
+            if (res && res.user) {
+              applyGoogleUser(res.user);
+              showToast('Google দিয়ে সফলভাবে সাইন ইন হয়েছে!', 'success');
+            }
+          }).catch(() => {});
+
+          state.fbAuth.onAuthStateChanged((user) => {
+            if (user) {
+              applyGoogleUser(user);
+            } else {
+              state.authUser = null;
+              state.profile.isGoogle = false;
+              syncProfileAndAuthUI();
+            }
+          });
+
+          subscribeToFirestoreCollections();
+
+          if (showFeedbackInModal) {
+            dom.fbModalFeedback.className = 'text-xs rounded-xl px-3.5 py-2.5 border bg-emerald-950/75 border-emerald-500/40 text-emerald-200';
+            dom.fbModalFeedback.textContent = `সফলভাবে "${state.fbConfig.projectId}" প্রজেক্টের সাথে যুক্ত হয়েছে!`;
+            dom.fbModalFeedback.classList.remove('hidden');
+          }
+          return true;
+        } catch (err) {
+          console.error('Firebase init error:', err);
+          const friendly = 'Firebase কনফিগ ইনিশিয়ালাইজ করা যায়নি। apiKey এবং projectId সঠিক কি না যাচাই করুন।';
+          showRuntimeError(friendly);
+          if (showFeedbackInModal) {
+            dom.fbModalFeedback.className = 'text-xs rounded-xl px-3.5 py-2.5 border bg-rose-950/80 border-rose-500/40 text-rose-200';
+            dom.fbModalFeedback.textContent = friendly;
+            dom.fbModalFeedback.classList.remove('hidden');
+          }
+          state.fbInitialized = false;
+          syncConnectionBannerUI();
+          return false;
+        }
+      }
+
+      function applyGoogleUser(user) {
+        if (!user) return;
+        state.authUser = user;
+        state.profile.isGoogle = true;
+        if (!state.profile.name && user.displayName) {
+          state.profile.name = user.displayName;
+        }
+        if (user.email) {
+          state.profile.email = user.email;
+        }
+        if (user.photoURL) {
+          state.profile.photoURL = user.photoURL;
+        }
+        saveProfileToStorage();
+        syncProfileAndAuthUI();
+      }
+
+      async function signInWithGoogle() {
+        if (!state.fbConfig || !state.fbInitialized || !state.fbAuth) {
+          showToast('আগে Firebase কানেক্ট করুন, তারপর Google দিয়ে সাইন ইন করুন।', 'info');
+          openFirebaseModal();
+          return;
+        }
+
+        try {
+          const provider = new window.firebase.auth.GoogleAuthProvider();
+          provider.setCustomParameters({ prompt: 'select_account' });
+          const result = await state.fbAuth.signInWithPopup(provider);
+          if (result && result.user) {
+            applyGoogleUser(result.user);
+            showToast(`স্বাগতম, ${result.user.displayName || 'সদস্য'}!`, 'success');
+          }
+        } catch (err) {
+          const code = err && err.code ? err.code : '';
+          if (code === 'auth/popup-blocked' || code === 'auth/operation-supported-by-environment' || /mobile/i.test(navigator.userAgent)) {
+            try {
+              const provider = new window.firebase.auth.GoogleAuthProvider();
+              await state.fbAuth.signInWithRedirect(provider);
+              return;
+            } catch (redirErr) {
+              showToast('রিডাইরেক্ট সাইন ইন শুরু করা যায়নি।', 'error');
+            }
+          } else if (code === 'auth/popup-closed-by-user') {
+            showToast('Google লগইন পপ-আপ বন্ধ করা হয়েছে।', 'info');
+          } else if (code === 'auth/unauthorized-domain') {
+            showRuntimeError('এই ওয়েবসাইটের ডোমেইন Firebase Console → Authentication → Settings → Authorized domains-এ যুক্ত করুন।');
+            showToast('ডোমেইন অনুমোদন (Authorized Domain) প্রয়োজন।', 'error');
+          } else if (code === 'auth/operation-not-allowed') {
+            showRuntimeError('Firebase Console → Authentication → Sign-in method থেকে Google provider চালু করুন।');
+            showToast('Google Sign-In চালু করা নেই।', 'error');
+          } else {
+            showToast('Google সাইন ইন সম্পন্ন করা যায়নি।', 'error');
+          }
+        }
+      }
+
+      async function signOutGoogle() {
+        try {
+          if (state.fbAuth && state.authUser) {
+            await state.fbAuth.signOut();
+          }
+          state.authUser = null;
+          state.profile.isGoogle = false;
+          state.profile.email = '';
+          state.profile.photoURL = '';
+          saveProfileToStorage();
+          syncProfileAndAuthUI();
+          showToast('Google অ্যাকাউন্ট থেকে লগআউট হয়েছে।', 'info');
+        } catch (e) {
+          showToast('লগআউট করতে সমস্যা হয়েছে।', 'error');
+        }
+      }
+
+      // Firestore Real-Time Subscriptions
+      function subscribeToFirestoreCollections() {
+        if (!state.fbDb) return;
+
+        // 1. Channels Listener
+        state.unsubChannels = state.fbDb
+          .collection('org_channels')
+          .onSnapshot(
+            (snap) => {
+              if (snap.empty) {
+                // Seed default channels once if empty
+                DEFAULT_CHANNELS.forEach((ch) => {
+                  state.fbDb.collection('org_channels').doc(ch.id).set(ch).catch(() => {});
+                });
+                state.channels = DEFAULT_CHANNELS.slice();
+              } else {
+                const list = [];
+                snap.forEach((docSnap) => {
+                  list.push(Object.assign({ id: docSnap.id }, docSnap.data()));
+                });
+                list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                state.channels = list;
+              }
+
+              if (!state.channels.some((c) => c.id === state.activeChannelId) && state.channels.length > 0) {
+                state.activeChannelId = state.channels[0].id;
+              }
+              renderChannels();
+              renderActiveChannelHeader();
+              renderMessages();
+            },
+            (err) => {
+              console.error('Channels listener error:', err);
+              const msg =
+                err && err.code === 'permission-denied'
+                  ? 'Firestore চ্যানেল পড়ার অনুমতি (Permission) নেই। Firestore Rules আপডেট করুন বা সাইন ইন করুন।'
+                  : 'চ্যানেল সিঙ্ক করতে নেটওয়ার্ক সমস্যা হচ্ছে।';
+              showRuntimeError(msg);
+            }
+          );
+
+        // 2. Messages & Polls Listener
+        state.unsubMessages = state.fbDb
+          .collection('org_messages')
+          .onSnapshot(
+            (snap) => {
+              const msgs = [];
+              snap.forEach((docSnap) => {
+                msgs.push(Object.assign({ id: docSnap.id }, docSnap.data()));
+              });
+              msgs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+              state.messages = msgs;
+              renderMessages();
+              renderMembers();
+            },
+            (err) => {
+              console.error('Messages listener error:', err);
+              const msg =
+                err && err.code === 'permission-denied'
+                  ? 'Firestore মেসেজ পড়ার অনুমতি (Permission) নেই। Firestore Database Rules চেক করুন।'
+                  : 'অনলাইন মেসেজ সিঙ্ক করতে সমস্যা হচ্ছে।';
+              showRuntimeError(msg);
+            }
+          );
+      }
+
+      // Rendering UI
+      function renderChannels() {
+        dom.channelsList.innerHTML = '';
+        state.channels.forEach((ch) => {
+          const isActive = ch.id === state.activeChannelId;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = `w-full text-left px-3 py-2.5 rounded-xl transition flex items-center justify-between gap-2 ${
+            isActive
+              ? 'bg-sky-500/20 text-white border border-sky-400/40 font-bold'
+              : 'text-slate-300 hover:bg-slate-800/70 border border-transparent'
+          }`;
+          btn.innerHTML = `
+            <span class="truncate text-sm"># ${escapeHtml(ch.name)}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded-md bg-slate-800/90 text-slate-400 shrink-0">${escapeHtml(ch.dept || 'সব বিভাগ')}</span>
+          `;
+          btn.addEventListener('click', () => {
+            state.activeChannelId = ch.id;
+            state.replyTo = null;
+            updateReplyPreviewUI();
+            if (!state.fbInitialized) saveLocalState();
+            renderChannels();
+            renderActiveChannelHeader();
+            renderMessages();
+            closeMobileDrawer();
+          });
+          dom.channelsList.appendChild(btn);
+        });
+      }
+
+      function renderActiveChannelHeader() {
+        const active = state.channels.find((c) => c.id === state.activeChannelId) || state.channels[0] || DEFAULT_CHANNELS[0];
+        dom.activeChannelTitle.textContent = `# ${active.name}`;
+        dom.activeChannelDeptBadge.textContent = active.dept || 'সব বিভাগ';
+        dom.activeChannelDesc.textContent = active.desc || 'গ্রুপ মতামত ও আলোচনা';
+      }
+
+      function renderMembers() {
+        const map = new Map();
+        const actorKey = getActorKey();
+        map.set(actorKey, {
+          key: actorKey,
+          name: getActorName(),
+          dept: state.profile.dept || 'সাধারণ',
+          color: state.profile.color || 'bg-sky-500',
+          photoURL: state.profile.photoURL || ''
+        });
+
+        state.messages.forEach((m) => {
+          if (m.authorId && !map.has(m.authorId)) {
+            map.set(m.authorId, {
+              key: m.authorId,
+              name: m.authorName || 'সদস্য',
+              dept: m.authorDept || 'সাধারণ',
+              color: m.authorColor || 'bg-slate-600',
+              photoURL: m.authorPhoto || ''
+            });
+          }
+        });
+
+        const members = Array.from(map.values());
+        dom.onlineCountBadge.textContent = `${members.length} জন`;
+        dom.membersList.innerHTML = '';
+
+        members.forEach((mem) => {
+          const row = document.createElement('div');
+          row.className = 'flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-slate-800/45 border border-slate-800/80';
+          const avatarHtml = mem.photoURL
+            ? `<img src="${escapeHtml(mem.photoURL)}" alt="member" class="w-7 h-7 rounded-full object-cover shrink-0" />`
+            : `<div class="w-7 h-7 rounded-full ${escapeHtml(mem.color)} flex items-center justify-center text-xs font-bold text-white shrink-0">${escapeHtml((mem.name || 'স').charAt(0))}</div>`;
+
+          row.innerHTML = `
+            ${avatarHtml}
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-bold text-slate-200 truncate">${escapeHtml(mem.name)}</div>
+              <div class="text-[11px] text-slate-400 truncate">${escapeHtml(mem.dept)}</div>
+            </div>
+            <span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+          `;
+          dom.membersList.appendChild(row);
+        });
+      }
+
+      function renderMessages() {
+        const channelMsgs = state.messages.filter((m) => (m.channelId || 'general') === state.activeChannelId);
+        dom.messagesFeed.innerHTML = '';
+
+        if (channelMsgs.length === 0) {
+          dom.messagesFeed.innerHTML = `
+            <div class="h-full flex flex-col items-center justify-center text-center py-14 px-4 text-slate-400">
+              <div class="text-4xl mb-2">💭</div>
+              <div class="text-base font-bold text-slate-200">এই গ্রুপে এখনো কোনো মতামত নেই</div>
+              <p class="text-xs sm:text-sm text-slate-400 max-w-md mt-1">
+                প্রথম মতামত লিখে আলোচনা শুরু করুন অথবা উপরের "পোল তৈরি" বাটন থেকে সবার ভোট নিন।
+              </p>
+            </div>
+          `;
+          return;
+        }
+
+        const actorKey = getActorKey();
+
+        channelMsgs.forEach((msg) => {
+          const card = document.createElement('div');
+          card.className = 'msg-appear p-3.5 sm:p-4 rounded-2xl bg-slate-900/85 border border-slate-800/90 hover:border-slate-700/80 transition space-y-2.5';
+
+          const avatarHtml = msg.authorPhoto
+            ? `<img src="${escapeHtml(msg.authorPhoto)}" alt="avatar" class="w-9 h-9 rounded-full object-cover shrink-0" />`
+            : `<div class="w-9 h-9 rounded-full ${escapeHtml(msg.authorColor || 'bg-sky-500')} flex items-center justify-center font-bold text-white text-sm shrink-0">${escapeHtml((msg.authorName || 'স').charAt(0))}</div>`;
+
+          let replyHtml = '';
+          if (msg.replyTo && msg.replyTo.text) {
+            replyHtml = `
+              <div class="px-3 py-1.5 rounded-xl bg-slate-800/75 border-l-2 border-sky-400 text-xs text-slate-300">
+                <span class="font-bold text-sky-300">${escapeHtml(msg.replyTo.authorName || 'সদস্য')}:</span>
+                <span class="ml-1">${escapeHtml(msg.replyTo.text)}</span>
+              </div>
+            `;
+          }
+
+          let bodyHtml = '';
+          if (msg.type === 'poll' && msg.poll) {
+            const options = Array.isArray(msg.poll.options) ? msg.poll.options : [];
+            const totalVotes = options.reduce((sum, o) => sum + (Array.isArray(o.voters) ? o.voters.length : 0), 0);
+
+            const optsHtml = options
+              .map((opt, idx) => {
+                const voters = Array.isArray(opt.voters) ? opt.voters : [];
+                const count = voters.length;
+                const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
+                const hasVoted = voters.includes(actorKey);
+
+                return `
+                  <button
+                    type="button"
+                    data-poll-msg-id="${escapeHtml(msg.id)}"
+                    data-poll-opt-idx="${idx}"
+                    class="poll-vote-btn w-full text-left p-2.5 rounded-xl border transition relative overflow-hidden ${
+                      hasVoted
+                        ? 'bg-emerald-500/15 border-emerald-400/60 text-white'
+                        : 'bg-slate-800/70 hover:bg-slate-800 border-slate-700/80 text-slate-200'
+                    }"
+                  >
+                    <div class="flex items-center justify-between gap-2 text-xs sm:text-sm font-semibold relative z-10">
+                      <span>${hasVoted ? '✓ ' : ''}${escapeHtml(opt.text)}</span>
+                      <span class="text-xs font-bold ${hasVoted ? 'text-emerald-300' : 'text-slate-400'}">${count} ভোট (${pct}%)</span>
+                    </div>
+                    <div class="mt-1.5 h-1.5 w-full rounded-full bg-slate-950/80 overflow-hidden relative z-10">
+                      <div class="h-full bg-emerald-400 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+                    </div>
+                  </button>
+                `;
+              })
+              .join('');
+
+            bodyHtml = `
+              <div class="p-3 rounded-xl bg-slate-950/60 border border-emerald-500/25 space-y-2.5">
+                <div class="flex items-center gap-2 text-xs font-bold text-emerald-300">
+                  <span>📊 মতামত জরিপ</span>
+                  <span class="text-slate-400 font-normal">• মোট ${totalVotes} ভোট</span>
+                </div>
+                <div class="text-sm sm:text-base font-bold text-white">${escapeHtml(msg.poll.question || '')}</div>
+                <div class="space-y-2">${optsHtml}</div>
+              </div>
+            `;
+          } else {
+            bodyHtml = `<div class="text-sm sm:text-[15px] text-slate-100 whitespace-pre-wrap break-words leading-relaxed">${escapeHtml(msg.text || '')}</div>`;
+          }
+
+          // Reactions bar
+          const reactionsObj = msg.reactions && typeof msg.reactions === 'object' ? msg.reactions : {};
+          const reactionButtonsHtml = REACTION_EMOJIS.map((emo) => {
+            const users = Array.isArray(reactionsObj[emo]) ? reactionsObj[emo] : [];
+            const active = users.includes(actorKey);
+            return `
+              <button
+                type="button"
+                data-react-msg-id="${escapeHtml(msg.id)}"
+                data-react-emoji="${emo}"
+                class="reaction-btn px-2 py-1 rounded-lg text-xs font-semibold border transition flex items-center gap-1 ${
+                  active
+                    ? 'bg-sky-500/20 border-sky-400/60 text-sky-200'
+                    : 'bg-slate-800/70 hover:bg-slate-800 border-slate-700/70 text-slate-300'
+                }"
+              >
+                <span>${emo}</span>
+                <span>${users.length > 0 ? users.length : ''}</span>
+              </button>
+            `;
+          }).join('');
+
+          card.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${avatarHtml}
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-sm font-bold text-white truncate">${escapeHtml(msg.authorName || 'সদস্য')}</span>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-sky-300 border border-slate-700">
+                      ${escapeHtml(msg.authorDept || 'সাধারণ')}
+                    </span>
+                  </div>
+                  <div class="text-[11px] text-slate-400">${formatBnTime(msg.createdAt)}</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                data-reply-msg-id="${escapeHtml(msg.id)}"
+                class="reply-trigger-btn px-2.5 py-1 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-xs font-semibold text-slate-300 hover:text-white transition shrink-0"
+              >
+                ↩ রিপ্লাই
+              </button>
+            </div>
+            ${replyHtml}
+            ${bodyHtml}
+            <div class="flex items-center justify-between flex-wrap gap-2 pt-0.5">
+              <div class="flex items-center gap-1.5 flex-wrap">${reactionButtonsHtml}</div>
+            </div>
+          `;
+
+          dom.messagesFeed.appendChild(card);
+        });
+
+        // Bind reply buttons
+        dom.messagesFeed.querySelectorAll('.reply-trigger-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const msgId = btn.getAttribute('data-reply-msg-id');
+            const target = state.messages.find((m) => m.id === msgId);
+            if (!target) return;
+            state.replyTo = {
+              id: target.id,
+              authorName: target.authorName || 'সদস্য',
+              text: target.type === 'poll' ? (target.poll?.question || 'পোল') : (target.text || '')
+            };
+            updateReplyPreviewUI();
+            dom.messageInput.focus();
+          });
+        });
+
+        // Bind reaction buttons
+        dom.messagesFeed.querySelectorAll('.reaction-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const msgId = btn.getAttribute('data-react-msg-id');
+            const emoji = btn.getAttribute('data-react-emoji');
+            toggleMessageReaction(msgId, emoji);
+          });
+        });
+
+        // Bind poll vote buttons
+        dom.messagesFeed.querySelectorAll('.poll-vote-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const msgId = btn.getAttribute('data-poll-msg-id');
+            const optIdx = parseInt(btn.getAttribute('data-poll-opt-idx'), 10);
+            castPollVote(msgId, optIdx);
+          });
+        });
+
+        dom.messagesFeed.scrollTop = dom.messagesFeed.scrollHeight;
+      }
+
+      function updateReplyPreviewUI() {
+        if (!state.replyTo) {
+          dom.replyPreviewBar.classList.add('hidden');
+          dom.replyTargetAuthor.textContent = '';
+          dom.replyTargetSnippet.textContent = '';
+          return;
+        }
+        dom.replyTargetAuthor.textContent = state.replyTo.authorName;
+        dom.replyTargetSnippet.textContent = state.replyTo.text;
+        dom.replyPreviewBar.classList.remove('hidden');
+      }
+
+      // Data Mutations (Firestore + Local Fallback)
+      async function persistNewMessage(msgPayload) {
+        if (state.fbInitialized && state.fbDb) {
+          try {
+            await state.fbDb.collection('org_messages').add(msgPayload);
+            return;
+          } catch (err) {
+            console.error('Firestore send error:', err);
+            showRuntimeError('অনলাইনে মেসেজ পাঠানো যায়নি। Firestore Rules বা নেটওয়ার্ক চেক করুন। লোকাল প্রিভিউতে দেখানো হচ্ছে।');
+          }
+        }
+
+        const localItem = Object.assign({ id: 'local-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) }, msgPayload);
+        state.messages.push(localItem);
+        saveLocalState();
+        renderMessages();
+        renderMembers();
+      }
+
+      async function toggleMessageReaction(msgId, emoji) {
+        const msg = state.messages.find((m) => m.id === msgId);
+        if (!msg || !REACTION_EMOJIS.includes(emoji)) return;
+
+        const actorKey = getActorKey();
+        const nextReactions = Object.assign({}, msg.reactions || {});
+        const currentList = Array.isArray(nextReactions[emoji]) ? nextReactions[emoji].slice() : [];
+        const existingIdx = currentList.indexOf(actorKey);
+
+        if (existingIdx >= 0) {
+          currentList.splice(existingIdx, 1);
+        } else {
+          currentList.push(actorKey);
+        }
+        nextReactions[emoji] = currentList;
+
+        if (state.fbInitialized && state.fbDb && !String(msgId).startsWith('local-')) {
+          try {
+            await state.fbDb.collection('org_messages').doc(msgId).update({ reactions: nextReactions });
+            return;
+          } catch (err) {
+            console.error('Reaction update error:', err);
+          }
+        }
+
+        msg.reactions = nextReactions;
+        saveLocalState();
+        renderMessages();
+      }
+
+      async function castPollVote(msgId, optIdx) {
+        const msg = state.messages.find((m) => m.id === msgId);
+        if (!msg || msg.type !== 'poll' || !msg.poll || !Array.isArray(msg.poll.options)) return;
+        if (optIdx < 0 || optIdx >= msg.poll.options.length) return;
+
+        const actorKey = getActorKey();
+        const updatedOptions = msg.poll.options.map((opt, idx) => {
+          const filtered = (Array.isArray(opt.voters) ? opt.voters : []).filter((uid) => uid !== actorKey);
+          if (idx === optIdx) {
+            filtered.push(actorKey);
+          }
+          return {
+            text: opt.text,
+            voters: filtered
+          };
+        });
+
+        const updatedPoll = Object.assign({}, msg.poll, { options: updatedOptions });
+
+        if (state.fbInitialized && state.fbDb && !String(msgId).startsWith('local-')) {
+          try {
+            await state.fbDb.collection('org_messages').doc(msgId).update({ poll: updatedPoll });
+            showToast('আপনার ভোট রেকর্ড হয়েছে!', 'success');
+            return;
+          } catch (err) {
+            console.error('Poll vote error:', err);
+          }
+        }
+
+        msg.poll = updatedPoll;
+        saveLocalState();
+        renderMessages();
+        showToast('আপনার ভোট রেকর্ড হয়েছে!', 'success');
+      }
+
+      async function createNewChannel(name, dept, desc) {
+        const channelObj = {
+          id: 'ch-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          name: name.trim(),
+          dept: dept || 'সব বিভাগ',
+          desc: (desc || '').trim() || 'গ্রুপ মতামত ও আলোচনা',
+          createdAt: Date.now()
+        };
+
+        if (state.fbInitialized && state.fbDb) {
+          try {
+            await state.fbDb.collection('org_channels').doc(channelObj.id).set(channelObj);
+            state.activeChannelId = channelObj.id;
+            showToast(`"${channelObj.name}" গ্রুপ তৈরি হয়েছে!`, 'success');
+            return;
+          } catch (err) {
+            console.error('Create channel error:', err);
+            showRuntimeError('অনলাইনে নতুন গ্রুপ তৈরি করা যায়নি। Firestore Rules চেক করুন।');
+          }
+        }
+
+        state.channels.push(channelObj);
+        state.activeChannelId = channelObj.id;
+        saveLocalState();
+        renderChannels();
+        renderActiveChannelHeader();
+        renderMessages();
+        showToast(`"${channelObj.name}" গ্রুপ তৈরি হয়েছে!`, 'success');
+      }
+
+      // Modal & Drawer Helpers
+      function openFirebaseModal() {
+        dom.fbModalFeedback.classList.add('hidden');
+        if (state.fbConfig) {
+          dom.fbConfigJsonInput.value = JSON.stringify(state.fbConfig, null, 2);
+        } else {
+          try {
+            const saved = localStorage.getItem(FB_CFG_STORAGE_KEY);
+            if (saved) dom.fbConfigJsonInput.value = saved;
+          } catch (e) {}
+        }
+        dom.firebaseSetupModal.classList.remove('hidden');
+      }
+
+      function closeFirebaseModal() {
+        dom.firebaseSetupModal.classList.add('hidden');
+      }
+
+      function openProfileModal() {
+        syncProfileAndAuthUI();
+        dom.profileModal.classList.remove('hidden');
+      }
+
+      function closeProfileModal() {
+        dom.profileModal.classList.add('hidden');
+      }
+
+      function openMobileDrawer() {
+        dom.sidebarDrawer.classList.remove('-translate-x-full');
+        dom.sidebarBackdrop.classList.remove('hidden');
+      }
+
+      function closeMobileDrawer() {
+        dom.sidebarDrawer.classList.add('-translate-x-full');
+        dom.sidebarBackdrop.classList.add('hidden');
+      }
+
+      // Share Link Copy (#cfg= included when configured)
+      function copyShareableLink() {
+        let shareUrl = window.location.href.split('#')[0];
+        if (state.fbConfig && state.fbConfig.apiKey && state.fbConfig.projectId) {
+          try {
+            const encoded = encodeConfigToHash(state.fbConfig);
+            shareUrl = `${shareUrl}#cfg=${encoded}`;
+          } catch (e) {}
+        }
+
+        const finishCopy = (ok) => {
+          if (ok) {
+            showToast(
+              state.fbConfig
+                ? 'Firebase কনফিগসহ শেয়ার লিংক কপি হয়েছে! টিমকে পাঠান।'
+                : 'পেজ লিংক কপি হয়েছে! (অনলাইন সিঙ্কের জন্য আগে Firebase কানেক্ট করুন)',
+              'success'
+            );
+          } else {
+            showToast(`লিংক: ${shareUrl}`, 'info');
+          }
+        };
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(shareUrl).then(() => finishCopy(true)).catch(() => fallbackCopy(shareUrl, finishCopy));
+        } else {
+          fallbackCopy(shareUrl, finishCopy);
+        }
+      }
+
+      function fallbackCopy(text, cb) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          const ok = document.execCommand('copy');
+          document.body.removeChild(ta);
+          cb(Boolean(ok));
+        } catch (e) {
+          cb(false);
+        }
+      }
+
+      // Event Listeners Binding
+      function bindEvents() {
+        dom.openSidebarBtn.addEventListener('click', openMobileDrawer);
+        dom.closeSidebarBtn.addEventListener('click', closeMobileDrawer);
+        dom.sidebarBackdrop.addEventListener('click', closeMobileDrawer);
+
+        dom.openFbModalSidebarBtn.addEventListener('click', () => {
+          closeMobileDrawer();
+          openFirebaseModal();
+        });
+        dom.openFbModalBannerBtn.addEventListener('click', openFirebaseModal);
+        dom.closeFirebaseModalBtn.addEventListener('click', closeFirebaseModal);
+        dom.cancelFbModalBtn.addEventListener('click', closeFirebaseModal);
+
+        dom.firebaseSetupForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const parsed = parseFirebaseConfigFlexible(dom.fbConfigJsonInput.value);
+          if (!parsed) {
+            dom.fbModalFeedback.className = 'text-xs rounded-xl px-3.5 py-2.5 border bg-rose-950/80 border-rose-500/40 text-rose-200';
+            dom.fbModalFeedback.textContent = 'সঠিক Firebase Config JSON দিন—যাতে অন্তত "apiKey" এবং "projectId" থাকে।';
+            dom.fbModalFeedback.classList.remove('hidden');
+            return;
+          }
+
+          state.fbConfig = parsed;
+          try {
+            localStorage.setItem(FB_CFG_STORAGE_KEY, JSON.stringify(parsed, null, 2));
+            window.location.hash = `cfg=${encodeConfigToHash(parsed)}`;
+          } catch (err) {}
+
+          const ok = await initFirebaseIfConfigured(true);
+          if (ok) {
+            showToast('অনলাইন Firebase সফলভাবে যুক্ত হয়েছে!', 'success');
+            setTimeout(() => {
+              closeFirebaseModal();
+            }, 600);
+          }
+        });
+
+        dom.clearFbConfigBtn.addEventListener('click', () => {
+          state.fbConfig = null;
+          state.fbInitialized = false;
+          detachFirebaseListeners();
+          try {
+            localStorage.removeItem(FB_CFG_STORAGE_KEY);
+            if (window.location.hash.includes('cfg=')) {
+              history.replaceState(null, '', window.location.pathname + window.location.search);
+            }
+          } catch (e) {}
+          dom.fbConfigJsonInput.value = '';
+          clearRuntimeError();
+          syncConnectionBannerUI();
+          renderChannels();
+          renderActiveChannelHeader();
+          renderMessages();
+          closeFirebaseModal();
+          showToast('লোকাল প্রিভিউ মোডে ফিরে এসেছে।', 'info');
+        });
+
+        dom.openProfileBtn.addEventListener('click', () => {
+          closeMobileDrawer();
+          openProfileModal();
+        });
+        dom.closeProfileModalBtn.addEventListener('click', closeProfileModal);
+        dom.quickGoogleHeaderBtn.addEventListener('click', () => {
+          if (state.authUser) {
+            openProfileModal();
+          } else {
+            signInWithGoogle();
+          }
+        });
+
+        dom.googleSignInBtn.addEventListener('click', signInWithGoogle);
+        dom.googleSignOutBtn.addEventListener('click', signOutGoogle);
+
+        dom.avatarColorPicker.querySelectorAll('.color-opt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.profile.color = btn.getAttribute('data-color') || 'bg-sky-500';
+            saveProfileToStorage();
+            syncProfileAndAuthUI();
+          });
+        });
+
+        dom.profileForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const nameVal = dom.inputMemberName.value.trim();
+          if (!nameVal) return;
+          state.profile.name = nameVal;
+          state.profile.dept = dom.inputMemberDept.value || 'সাধারণ';
+          saveProfileToStorage();
+          syncProfileAndAuthUI();
+          closeProfileModal();
+          showToast(`প্রোফাইল সেভ হয়েছে: ${state.profile.name}`, 'success');
+        });
+
+        // Create Channel Modal
+        dom.openCreateChannelBtn.addEventListener('click', () => {
+          closeMobileDrawer();
+          dom.newChannelName.value = '';
+          dom.newChannelDesc.value = '';
+          dom.createChannelModal.classList.remove('hidden');
+        });
+        dom.closeChannelModalBtn.addEventListener('click', () => dom.createChannelModal.classList.add('hidden'));
+        dom.cancelChannelModalBtn.addEventListener('click', () => dom.createChannelModal.classList.add('hidden'));
+
+        dom.createChannelForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const nm = dom.newChannelName.value.trim();
+          if (!nm) return;
+          const dp = dom.newChannelDept.value;
+          const ds = dom.newChannelDesc.value.trim();
+          dom.createChannelModal.classList.add('hidden');
+          await createNewChannel(nm, dp, ds);
+        });
+
+        // Create Poll Modal
+        dom.openPollBtn.addEventListener('click', () => {
+          dom.pollQuestionInput.value = '';
+          dom.pollOptionsContainer.innerHTML = `
+            <label class="block text-sm font-semibold text-slate-300">অপশনসমূহ (কমপক্ষে ২টি)</label>
+            <input type="text" required maxlength="60" placeholder="অপশন ১" class="poll-opt-input w-full px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-sm" />
+            <input type="text" required maxlength="60" placeholder="অপশন ২" class="poll-opt-input w-full px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-sm" />
+          `;
+          dom.createPollModal.classList.remove('hidden');
+        });
+
+        dom.addPollOptionBtn.addEventListener('click', () => {
+          const currentCount = dom.pollOptionsContainer.querySelectorAll('.poll-opt-input').length;
+          if (currentCount >= 6) {
+            showToast('একটি পোলে সর্বোচ্চ ৬টি অপশন দেওয়া যায়।', 'info');
+            return;
+          }
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.maxLength = 60;
+          inp.placeholder = `অপশন ${currentCount + 1}`;
+          inp.className = 'poll-opt-input w-full px-3.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 text-sm';
+          dom.pollOptionsContainer.appendChild(inp);
+        });
+
+        dom.closePollModalBtn.addEventListener('click', () => dom.createPollModal.classList.add('hidden'));
+        dom.cancelPollModalBtn.addEventListener('click', () => dom.createPollModal.classList.add('hidden'));
+
+        dom.createPollForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const question = dom.pollQuestionInput.value.trim();
+          const optionInputs = Array.from(dom.pollOptionsContainer.querySelectorAll('.poll-opt-input'));
+          const optionTexts = optionInputs.map((i) => i.value.trim()).filter(Boolean);
+
+          if (!question || optionTexts.length < 2) {
+            showToast('প্রশ্ন এবং কমপক্ষে ২টি অপশন লিখুন।', 'error');
+            return;
+          }
+
+          dom.createPollModal.classList.add('hidden');
+
+          const msgPayload = {
+            channelId: state.activeChannelId,
+            type: 'poll',
+            text: '',
+            poll: {
+              question: question,
+              options: optionTexts.map((txt) => ({ text: txt, voters: [] }))
+            },
+            authorId: getActorKey(),
+            authorName: getActorName(),
+            authorDept: state.profile.dept || 'সাধারণ',
+            authorColor: state.profile.color || 'bg-sky-500',
+            authorPhoto: state.profile.photoURL || '',
+            replyTo: state.replyTo,
+            reactions: { '👍': [], '❤️': [], '💡': [], '✅': [] },
+            createdAt: Date.now()
+          };
+
+          state.replyTo = null;
+          updateReplyPreviewUI();
+          await persistNewMessage(msgPayload);
+          showToast('মতামত জরিপ (Poll) প্রকাশ হয়েছে!', 'success');
+        });
+
+        // Message Composer
+        dom.cancelReplyBtn.addEventListener('click', () => {
+          state.replyTo = null;
+          updateReplyPreviewUI();
+        });
+
+        dom.messageInput.addEventListener('input', () => {
+          dom.messageInput.style.height = 'auto';
+          dom.messageInput.style.height = Math.min(dom.messageInput.scrollHeight, 128) + 'px';
+        });
+
+        dom.messageInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            dom.messageForm.requestSubmit();
+          }
+        });
+
+        dom.messageForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const content = dom.messageInput.value.trim();
+          if (!content) return;
+
+          const msgPayload = {
+            channelId: state.activeChannelId,
+            type: 'text',
+            text: content,
+            poll: null,
+            authorId: getActorKey(),
+            authorName: getActorName(),
+            authorDept: state.profile.dept || 'সাধারণ',
+            authorColor: state.profile.color || 'bg-sky-500',
+            authorPhoto: state.profile.photoURL || '',
+            replyTo: state.replyTo,
+            reactions: { '👍': [], '❤️': [], '💡': [], '✅': [] },
+            createdAt: Date.now()
+          };
+
+          dom.messageInput.value = '';
+          dom.messageInput.style.height = 'auto';
+          state.replyTo = null;
+          updateReplyPreviewUI();
+
+          await persistNewMessage(msgPayload);
+        });
+
+        dom.copyShareLinkBtn.addEventListener('click', copyShareableLink);
+        dom.dismissErrorBarBtn.addEventListener('click', clearRuntimeError);
+      }
+
+      // Bootstrap Application
+      async function bootstrap() {
+        loadProfileFromStorage();
+        loadLocalState();
+        bindEvents();
+
+        // Priority 1: URL hash #cfg=... , Priority 2: localStorage 'org_chat_fb_cfg_v1'
+        const hashCfg = decodeConfigFromHash();
+        if (hashCfg) {
+          state.fbConfig = hashCfg;
+          try {
+            localStorage.setItem(FB_CFG_STORAGE_KEY, JSON.stringify(hashCfg, null, 2));
+          } catch (e) {}
+        } else {
+          try {
+            const savedCfg = localStorage.getItem(FB_CFG_STORAGE_KEY);
+            if (savedCfg) {
+              state.fbConfig = parseFirebaseConfigFlexible(savedCfg);
+            }
+          } catch (e) {}
+        }
+
+        renderChannels();
+        renderActiveChannelHeader();
+        syncProfileAndAuthUI();
+        syncConnectionBannerUI();
+        renderMessages();
+
+        // Prompt profile once if user has no name yet
+        if (!state.profile.name) {
+          openProfileModal();
+        }
+
+        if (state.fbConfig) {
+          await initFirebaseIfConfigured(false);
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootstrap);
+      } else {
+        bootstrap();
+      }
+    })();
+  </script>
+</body>
+</html>
